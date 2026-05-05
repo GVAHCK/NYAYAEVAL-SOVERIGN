@@ -15,8 +15,8 @@ from sqlalchemy import (
     Index,
     String,
     Text,
+    JSON,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.db import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -58,17 +58,17 @@ class Decision(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "decisions"
 
     tender_id: Mapped[str] = mapped_column(
-        PG_UUID(as_uuid=True),
+        String(36),
         ForeignKey("tenders.id", ondelete="RESTRICT"),
         nullable=False,
     )
     bidder_id: Mapped[str] = mapped_column(
-        PG_UUID(as_uuid=True),
+        String(36),
         ForeignKey("bidders.id", ondelete="RESTRICT"),
         nullable=False,
     )
     criterion_id: Mapped[str] = mapped_column(
-        PG_UUID(as_uuid=True),
+        String(36),
         ForeignKey("criteria.id", ondelete="RESTRICT"),
         nullable=False,
     )
@@ -103,12 +103,6 @@ class Decision(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         Index("ix_decisions_tender_id", "tender_id"),
         Index("ix_decisions_bidder_id", "bidder_id"),
         Index("ix_decisions_criterion_id", "criterion_id"),
-        Index(
-            "ix_decisions_review_queue",
-            "routing",
-            "reviewed_by",
-            postgresql_where="routing = 'HUMAN_REVIEW' AND reviewed_by IS NULL",
-        ),
     )
 
 
@@ -119,17 +113,17 @@ class AuditLog(Base, UUIDPrimaryKeyMixin):
 
     entity_type: Mapped[str] = mapped_column(String(100), nullable=False)
     entity_id: Mapped[str] = mapped_column(
-        PG_UUID(as_uuid=True), nullable=False
+        String(36), nullable=False
     )
     actor_id: Mapped[str] = mapped_column(
         String(100), nullable=False
     )
     event: Mapped[str] = mapped_column(String(50), nullable=False)
     prev_state: Mapped[Optional[dict[str, Any]]] = mapped_column(
-        JSONB, nullable=True
+        JSON, nullable=True
     )
     new_state: Mapped[Optional[dict[str, Any]]] = mapped_column(
-        JSONB, nullable=True
+        JSON, nullable=True
     )
     justification: Mapped[str] = mapped_column(Text, default="", nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)

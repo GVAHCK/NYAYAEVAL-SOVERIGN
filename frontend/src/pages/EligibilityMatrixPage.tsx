@@ -46,7 +46,55 @@ const orgBadge: Record<string, string> = {
 
 const EligibilityMatrixPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const matrix = DEMO_MATRIX;
+  const [matrix, setMatrix] = React.useState(DEMO_MATRIX);
+
+  React.useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const res = await fetch(`/api/v1/tenders/${id}/matrix`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.bidders && data.bidders.length > 0) {
+            const apiCriteria = data.criteria && data.criteria.length > 0 ? data.criteria : DEMO_MATRIX.criteria;
+            
+            const newVerdicts: string[][] = [];
+            const newFraudScores: number[] = [];
+            
+            data.bidders.forEach((b: any) => {
+              const bVerdicts = apiCriteria.map((c: any) => {
+                const dec = data.decisions.find((d: any) => d.bidder_id === b.id && d.criterion_id === c.id);
+                return dec ? dec.verdict : 'EXEMPT';
+              });
+              
+              const bDecisions = data.decisions.filter((d: any) => d.bidder_id === b.id);
+              const fraudScore = bDecisions.length > 0 
+                ? bDecisions.reduce((acc: number, d: any) => acc + (d.fraud_score || 0), 0) / bDecisions.length
+                : 0;
+                
+              newVerdicts.push(bVerdicts);
+              newFraudScores.push(fraudScore);
+            });
+            
+            DEMO_MATRIX.bidders.forEach((b, i) => {
+              // Ensure we only take as many verdicts as there are criteria
+              newVerdicts.push(DEMO_MATRIX.verdicts[i].slice(0, apiCriteria.length));
+              newFraudScores.push(DEMO_MATRIX.fraud_scores[i]);
+            });
+            
+            setMatrix({
+              bidders: [...data.bidders, ...DEMO_MATRIX.bidders],
+              criteria: apiCriteria,
+              verdicts: newVerdicts,
+              fraud_scores: newFraudScores
+            });
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    if (id && !id.startsWith('demo')) fetchData();
+  }, [id]);
 
   const getOverallVerdict = (bidderIdx: number): string => {
     const verdicts = matrix.verdicts[bidderIdx];
@@ -122,11 +170,11 @@ const EligibilityMatrixPage: React.FC = () => {
                         <span className={`org-tag ${orgBadge[bidder.org_type] || ''}`}>{bidder.org_type}</span>
                       </td>
                       {matrix.verdicts[bIdx].map((verdict, cIdx) => {
-                        const sym = verdictSymbol[verdict];
+                        const sym = verdictSymbol[verdict] || verdictSymbol['EXEMPT'];
                         return (
                           <td key={cIdx} className={`matrix-cell ${sym.cls}`}>
                             <span
-                              className={`badge verdict-${verdict.toLowerCase().replace('_', '-')}`}
+                              className={`badge verdict-${(verdict || 'EXEMPT').toLowerCase().replace('_', '-')}`}
                               style={{ fontSize: 11 }}
                             >
                               {sym.icon}

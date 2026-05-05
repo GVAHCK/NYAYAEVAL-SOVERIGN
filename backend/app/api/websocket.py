@@ -22,24 +22,29 @@ async def evaluation_progress(
     token: str = Query(default=""),
 ) -> None:
     """Stream evaluation progress from Redis pub/sub to WebSocket client."""
-    # Auth: verify JWT from query param
+    # Auth is optional in prototype mode.
+    payload_sub = "anonymous"
     if token:
         try:
             payload = verify_token(token)
+            payload_sub = payload.sub
         except AuthenticationError:
             await websocket.close(code=4001, reason="Invalid token")
             return
-    else:
-        await websocket.close(code=4001, reason="Token required")
-        return
 
     await websocket.accept()
-    logger.info("ws_connected", tender_id=tender_id, user=payload.sub)
+    logger.info("ws_connected", tender_id=tender_id, user=payload_sub)
 
     import redis.asyncio as aioredis
 
     settings = get_settings()
-    redis_client = aioredis.from_url(settings.redis.REDIS_URL)
+    try:
+        redis_client = aioredis.from_url(settings.redis.REDIS_URL)
+        await redis_client.ping()
+    except Exception:
+        await websocket.send_json({"type": "error", "payload": {"message": "Redis not available for live progress"}})
+        await websocket.close(code=1013, reason="Redis unavailable")
+        return
     pubsub = redis_client.pubsub()
 
     channel = f"eval_progress:{tender_id}"

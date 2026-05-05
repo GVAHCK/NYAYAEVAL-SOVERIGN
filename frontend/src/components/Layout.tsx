@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 
 interface LayoutProps {
@@ -13,6 +13,13 @@ const navItems = [
 
 const Layout: React.FC<LayoutProps> = ({ children }) => {
   const location = useLocation();
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
 
   const getPageTitle = (): string => {
     if (location.pathname === '/dashboard') return 'Dashboard';
@@ -78,6 +85,9 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             <span className="topbar-breadcrumb">{getPageTitle()}</span>
           </div>
           <div className="topbar-right">
+            <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle Theme" title="Toggle Theme">
+              {theme === 'light' ? '🌙' : '☀️'}
+            </button>
             <span className="topbar-badge">NyayaEval Sovereign | Prototype Demo</span>
             <div className="topbar-status">
               <span className="status-dot"></span>

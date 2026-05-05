@@ -16,8 +16,8 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    JSON,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.db import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -58,7 +58,7 @@ class Bidder(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "bidders"
 
     tender_id: Mapped[str] = mapped_column(
-        PG_UUID(as_uuid=True),
+        String(36),
         ForeignKey("tenders.id", ondelete="RESTRICT"),
         nullable=False,
     )
@@ -90,7 +90,7 @@ class BidderDocument(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "bidder_documents"
 
     bidder_id: Mapped[str] = mapped_column(
-        PG_UUID(as_uuid=True),
+        String(36),
         ForeignKey("bidders.id", ondelete="RESTRICT"),
         nullable=False,
     )
@@ -128,12 +128,12 @@ class Extraction(Base, UUIDPrimaryKeyMixin):
     __tablename__ = "extractions"
 
     doc_id: Mapped[str] = mapped_column(
-        PG_UUID(as_uuid=True),
+        String(36),
         ForeignKey("bidder_documents.id", ondelete="RESTRICT"),
         nullable=False,
     )
     criterion_id: Mapped[str] = mapped_column(
-        PG_UUID(as_uuid=True),
+        String(36),
         ForeignKey("criteria.id", ondelete="RESTRICT"),
         nullable=False,
     )
@@ -144,7 +144,7 @@ class Extraction(Base, UUIDPrimaryKeyMixin):
     confidence_l3: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     bbox_page: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     bbox_coords: Mapped[Optional[dict[str, Any]]] = mapped_column(
-        JSONB, nullable=True
+        JSON, nullable=True
     )
     extracted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

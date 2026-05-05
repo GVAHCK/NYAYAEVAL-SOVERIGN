@@ -57,7 +57,7 @@ const ReviewQueuePage: React.FC = () => {
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
-            setItems(data);
+            setItems([...data, ...DEMO_REVIEW_ITEMS]);
           }
         }
       } catch {

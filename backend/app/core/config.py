@@ -22,7 +22,7 @@ class DatabaseSettings(BaseSettings):
     DB_MAX_OVERFLOW: int = Field(default=20)
     DB_POOL_TIMEOUT: int = Field(default=30)
 
-    model_config = {"env_prefix": "", "extra": "ignore"}
+    model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore", "env_file_encoding": "utf-8"}
 
 
 class RedisSettings(BaseSettings):
@@ -37,7 +37,7 @@ class RedisSettings(BaseSettings):
         default="redis://:changeme_redis_secret@redis:6379/2"
     )
 
-    model_config = {"env_prefix": "", "extra": "ignore"}
+    model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore", "env_file_encoding": "utf-8"}
 
 
 class MinIOSettings(BaseSettings):
@@ -51,7 +51,7 @@ class MinIOSettings(BaseSettings):
     MINIO_BUCKET_TEXT: str = Field(default="nyayaeval-text")
     MINIO_USE_SSL: bool = Field(default=False)
 
-    model_config = {"env_prefix": "", "extra": "ignore"}
+    model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore", "env_file_encoding": "utf-8"}
 
 
 class LLMSettings(BaseSettings):
@@ -65,8 +65,12 @@ class LLMSettings(BaseSettings):
     LLM_N_GPU_LAYERS: int = Field(default=0)
     LLM_MAX_TOKENS: int = Field(default=2048)
     LLM_TEMPERATURE: float = Field(default=0.1)
+    LLM_FALLBACK_PROVIDER: str = Field(default="openai")
+    LLM_FALLBACK_API_URL: str = Field(default="https://api.openai.com/v1/chat/completions")
+    LLM_FALLBACK_MODEL: str = Field(default="gpt-4o-mini")
+    LLM_FALLBACK_API_KEY: str = Field(default="")
 
-    model_config = {"env_prefix": "", "extra": "ignore"}
+    model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore", "env_file_encoding": "utf-8"}
 
 
 class SecuritySettings(BaseSettings):
@@ -84,7 +88,7 @@ class SecuritySettings(BaseSettings):
                 raise ValueError("AES_ENCRYPTION_KEY must be exactly 32 bytes")
         return v
 
-    model_config = {"env_prefix": "", "extra": "ignore"}
+    model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore", "env_file_encoding": "utf-8"}
 
 
 class ClamAVSettings(BaseSettings):
@@ -94,7 +98,7 @@ class ClamAVSettings(BaseSettings):
     CLAMAV_PORT: int = Field(default=3310)
     CLAMAV_TIMEOUT: int = Field(default=60)
 
-    model_config = {"env_prefix": "", "extra": "ignore"}
+    model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore", "env_file_encoding": "utf-8"}
 
 
 class Settings(BaseSettings):
@@ -105,6 +109,8 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = Field(default="INFO")
     ENVIRONMENT: str = Field(default="production")
     CORS_ORIGINS: str = Field(default="http://localhost:3000,http://localhost:80")
+    CELERY_TASK_ALWAYS_EAGER: bool = Field(default=False)
+    LOCAL_STORAGE_DIR: str = Field(default="./local_storage")
 
     db: DatabaseSettings = Field(default_factory=DatabaseSettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)
@@ -118,7 +124,7 @@ class Settings(BaseSettings):
         """Parse comma-separated CORS origins."""
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",")]
 
-    model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore"}
+    model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore", "env_file_encoding": "utf-8"}
 
 
 @lru_cache(maxsize=1)

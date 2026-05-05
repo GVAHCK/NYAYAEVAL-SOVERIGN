@@ -1,19 +1,4 @@
-# Stage 1: Builder — install dependencies
-FROM python:3.11-slim AS builder
-
-WORKDIR /build
-
-RUN pip install --no-cache-dir poetry==1.8.3
-
-COPY pyproject.toml ./
-
-# Generate poetry.lock if missing, then export
-RUN poetry config virtualenvs.create false \
-    && poetry lock --no-interaction \
-    && poetry export --without-hashes -f requirements.txt -o requirements.txt
-
-# Stage 2: Runtime
-FROM python:3.11-slim
+FROM python:3.11-slim as builder
 
 WORKDIR /app
 
@@ -21,29 +6,60 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     tesseract-ocr-eng \
-    libgl1-mesa-glx \
+    libgl1 \
     libglib2.0-0 \
     libpango-1.0-0 \
     libpangocairo-1.0-0 \
     libcairo2 \
-    libgdk-pixbuf2.0-0 \
+    libgdk-pixbuf-2.0-0 \
     ghostscript \
     poppler-utils \
     libmagic1 \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements from builder
-COPY --from=builder /build/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Copy requirements and install with better pip configuration
+COPY requirements.txt .
+RUN pip install --no-cache-dir \
+    --no-input \
+    --disable-pip-version-check \
+    --retries 3 \
+    --default-timeout 100 \
+    --progress-bar off \
+    -r requirements.txt && \
+    rm -rf /tmp/pip* /root/.cache/pip/*
 
-# Copy alembic config and migrations
-COPY ../alembic.ini /app/alembic.ini
-COPY ../alembic /app/alembic
-COPY ../templates /app/templates
+FROM python:3.11-slim
 
-# Copy application code
-COPY . .
+WORKDIR /app
+
+# Install runtime-only system deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    libgl1 \
+    libglib2.0-0 \
+    libpango-1.0-0 \
+    libpangocairo-1.0-0 \
+    libcairo2 \
+    libgdk-pixbuf-2.0-0 \
+    ghostscript \
+    poppler-utils \
+    libmagic1 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy installed Python packages from builder
+COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
+
+# Copy alembic config and migrations from project root
+COPY alembic.ini /app/alembic.ini
+COPY alembic /app/alembic
+COPY templates /app/templates
+
+# Copy application code from backend directory
+COPY backend/app ./app
 
 # Create non-root user
 RUN useradd -m -u 1000 nyaya && chown -R nyaya:nyaya /app

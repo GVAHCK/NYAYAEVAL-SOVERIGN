@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditEvent, write_audit
 from app.core.deps import get_db
+from app.core.task_runner import dispatch_task
 from app.models.decision import ReviewAction, RoutingAction, Verdict
 from app.repositories.bidder_repo import BidderRepository
 
@@ -122,7 +123,7 @@ async def _check_queue_empty_and_trigger_report(
     remaining = await repo.get_review_queue(tender_id)
     if len(remaining) == 0:
         from app.workers.tasks import trigger_report
-        trigger_report.delay(str(tender_id))
+        dispatch_task(trigger_report, str(tender_id))
         logger.info("review_queue_empty_triggering_report", tender_id=str(tender_id))
 
 

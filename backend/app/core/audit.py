@@ -98,9 +98,9 @@ async def write_audit(
     await session.execute(
         stmt,
         {
-            "id": record_id,
+            "id": str(record_id),
             "entity_type": entity_type,
-            "entity_id": entity_id,
+            "entity_id": str(entity_id),
             "actor_id": actor_id,
             "event": event.value,
             "prev_state": json.dumps(prev_state, default=str) if prev_state else None,
@@ -149,7 +149,7 @@ async def get_audit_trail(
         ORDER BY created_at ASC
         """
     )
-    result = await session.execute(stmt, {"entity_id": entity_id})
+    result = await session.execute(stmt, {"entity_id": str(entity_id)})
     rows = result.fetchall()
 
     records: List[AuditRecord] = []

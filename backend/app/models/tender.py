@@ -17,8 +17,8 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    JSON,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.db import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -94,7 +94,7 @@ class Criterion(Base, UUIDPrimaryKeyMixin):
     __tablename__ = "criteria"
 
     tender_id: Mapped[str] = mapped_column(
-        PG_UUID(as_uuid=True),
+        String(36),
         ForeignKey("tenders.id", ondelete="RESTRICT"),
         nullable=False,
     )
@@ -109,7 +109,7 @@ class Criterion(Base, UUIDPrimaryKeyMixin):
     mandatory: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     source_page: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     source_bbox: Mapped[Optional[dict[str, Any]]] = mapped_column(
-        JSONB, nullable=True
+        JSON, nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -70,7 +70,7 @@ class TenderRepository:
         """Retrieve a tender by ID with criteria loaded."""
         stmt = (
             select(Tender)
-            .where(Tender.id == tender_id)
+            .where(Tender.id == str(tender_id))
             .options(selectinload(Tender.criteria))
         )
         result = await self._session.execute(stmt)
@@ -114,7 +114,7 @@ class TenderRepository:
         """Update tender processing status."""
         stmt = (
             update(Tender)
-            .where(Tender.id == tender_id)
+            .where(Tender.id == str(tender_id))
             .values(status=status)
             .returning(Tender)
         )
@@ -133,7 +133,7 @@ class TenderRepository:
         """Get all criteria for a tender."""
         stmt = (
             select(Criterion)
-            .where(Criterion.tender_id == tender_id)
+            .where(Criterion.tender_id == str(tender_id))
             .order_by(Criterion.created_at)
         )
         result = await self._session.execute(stmt)
@@ -144,7 +144,7 @@ class TenderRepository:
     ) -> Criterion:
         """Add a criterion to a tender."""
         criterion = Criterion(
-            tender_id=tender_id,
+            tender_id=str(tender_id),
             text=dto.text,
             type=dto.type,
             comparator=dto.comparator,
@@ -179,7 +179,7 @@ class TenderRepository:
         """Delete all criteria for a tender (before re-extraction)."""
         from sqlalchemy import delete as sa_delete
 
-        stmt = sa_delete(Criterion).where(Criterion.tender_id == tender_id)
+        stmt = sa_delete(Criterion).where(Criterion.tender_id == str(tender_id))
         result = await self._session.execute(stmt)
         await self._session.flush()
         return result.rowcount

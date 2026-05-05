@@ -69,7 +69,7 @@ class BidderRepository:
     async def create(self, dto: BidderCreateDTO) -> Bidder:
         """Create a new bidder."""
         bidder = Bidder(
-            tender_id=dto.tender_id,
+            tender_id=str(dto.tender_id),
             name=dto.name,
             registration_number=dto.registration_number,
             org_type=dto.org_type,
@@ -90,7 +90,7 @@ class BidderRepository:
         """Get bidder by ID with documents loaded."""
         stmt = (
             select(Bidder)
-            .where(Bidder.id == bidder_id)
+            .where(Bidder.id == str(bidder_id))
             .options(selectinload(Bidder.documents))
         )
         result = await self._session.execute(stmt)
@@ -100,7 +100,7 @@ class BidderRepository:
         """List all bidders for a tender."""
         stmt = (
             select(Bidder)
-            .where(Bidder.tender_id == tender_id)
+            .where(Bidder.tender_id == str(tender_id))
             .order_by(Bidder.created_at)
         )
         result = await self._session.execute(stmt)
@@ -110,7 +110,7 @@ class BidderRepository:
         """Get all documents for a bidder."""
         stmt = (
             select(BidderDocument)
-            .where(BidderDocument.bidder_id == bidder_id)
+            .where(BidderDocument.bidder_id == str(bidder_id))
             .order_by(BidderDocument.created_at)
         )
         result = await self._session.execute(stmt)
@@ -119,7 +119,7 @@ class BidderRepository:
     async def add_document(self, dto: DocumentCreateDTO) -> BidderDocument:
         """Add a document to a bidder."""
         doc = BidderDocument(
-            bidder_id=dto.bidder_id,
+            bidder_id=str(dto.bidder_id),
             file_path=dto.file_path,
             original_filename=dto.original_filename,
             doc_type=dto.doc_type,
@@ -142,7 +142,7 @@ class BidderRepository:
         """Update document processing status."""
         stmt = (
             update(BidderDocument)
-            .where(BidderDocument.id == doc_id)
+            .where(BidderDocument.id == str(doc_id))
             .values(status=status)
             .returning(BidderDocument)
         )
@@ -156,7 +156,7 @@ class BidderRepository:
         """Update OCR quality score and text path after processing."""
         stmt = (
             update(BidderDocument)
-            .where(BidderDocument.id == doc_id)
+            .where(BidderDocument.id == str(doc_id))
             .values(ocr_quality=quality, ocr_text_path=text_path)
         )
         await self._session.execute(stmt)
@@ -165,8 +165,8 @@ class BidderRepository:
     async def create_extraction(self, dto: ExtractionDTO) -> Extraction:
         """Store an extraction result."""
         extraction = Extraction(
-            doc_id=dto.doc_id,
-            criterion_id=dto.criterion_id,
+            doc_id=str(dto.doc_id),
+            criterion_id=str(dto.criterion_id),
             raw_value=dto.raw_value,
             normalized_value=dto.normalized_value,
             confidence_l1=dto.confidence_l1,
@@ -186,7 +186,7 @@ class BidderRepository:
         """Get all extractions for a document."""
         stmt = (
             select(Extraction)
-            .where(Extraction.doc_id == doc_id)
+            .where(Extraction.doc_id == str(doc_id))
             .order_by(Extraction.extracted_at)
         )
         result = await self._session.execute(stmt)
@@ -199,7 +199,7 @@ class BidderRepository:
         stmt = (
             select(Extraction)
             .join(BidderDocument, Extraction.doc_id == BidderDocument.id)
-            .where(BidderDocument.bidder_id == bidder_id)
+            .where(BidderDocument.bidder_id == str(bidder_id))
             .order_by(Extraction.extracted_at)
         )
         result = await self._session.execute(stmt)
@@ -216,7 +216,7 @@ class BidderRepository:
         """Get all decisions for a tender."""
         stmt = (
             select(Decision)
-            .where(Decision.tender_id == tender_id)
+            .where(Decision.tender_id == str(tender_id))
             .order_by(Decision.created_at)
         )
         result = await self._session.execute(stmt)
@@ -227,7 +227,7 @@ class BidderRepository:
         stmt = (
             select(Decision)
             .where(
-                Decision.tender_id == tender_id,
+                Decision.tender_id == str(tender_id),
                 Decision.routing == RoutingAction.HUMAN_REVIEW,
                 Decision.reviewed_by.is_(None),
             )
@@ -240,7 +240,7 @@ class BidderRepository:
         self, decision_id: UUID
     ) -> Optional[Decision]:
         """Get a single decision by ID."""
-        stmt = select(Decision).where(Decision.id == decision_id)
+        stmt = select(Decision).where(Decision.id == str(decision_id))
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 

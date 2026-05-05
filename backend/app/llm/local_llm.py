@@ -7,7 +7,6 @@ import re
 import time
 from functools import lru_cache
 from typing import Any, Dict, List, Optional
-
 import structlog
 
 from app.core.config import get_settings
@@ -30,6 +29,7 @@ class LLMClient:
 
     def __init__(self) -> None:
         settings = get_settings()
+        self._settings = settings
         try:
             from llama_cpp import Llama
             self._model = Llama(
@@ -45,7 +45,10 @@ class LLMClient:
                 n_ctx=settings.llm.LLM_N_CTX,
             )
         except Exception as exc:
-            logger.error("llm_load_failed", error=str(exc))
+            if settings.llm.LLM_FALLBACK_API_KEY:
+                logger.info("llm_local_unavailable_using_api_fallback", error=str(exc))
+            else:
+                logger.error("llm_load_failed", error=str(exc))
             self._model = None
 
         self._max_tokens = settings.llm.LLM_MAX_TOKENS
@@ -59,8 +62,7 @@ class LLMClient:
     ) -> str:
         """Raw LLM completion call with telemetry."""
         if self._model is None:
-            logger.warning("llm_not_available")
-            return "{}"
+            return self._call_fallback_api(prompt, max_tokens, temperature)
 
         tokens = max_tokens or self._max_tokens
         temp = temperature or self._temperature
@@ -84,6 +86,63 @@ class LLMClient:
             latency_ms=elapsed_ms,
         )
         return text
+
+    def _call_fallback_api(
+        self,
+        prompt: str,
+        max_tokens: int = 0,
+        temperature: float = 0.0,
+    ) -> str:
+        """Fallback to API when local model is unavailable."""
+        api_key = self._settings.llm.LLM_FALLBACK_API_KEY
+        if not api_key:
+            logger.warning("llm_not_available_no_fallback_api_key")
+            return "{}"
+
+        temp = temperature or self._temperature
+        tokens = max_tokens or self._max_tokens
+        provider = self._settings.llm.LLM_FALLBACK_PROVIDER.lower()
+        if provider not in {"openai", "mistral"}:
+            logger.warning("llm_fallback_provider_unsupported", provider=provider)
+            return "{}"
+
+        try:
+            import httpx
+        except Exception:
+            logger.warning("llm_fallback_httpx_missing")
+            return "{}"
+
+        payload = {
+            "model": self._settings.llm.LLM_FALLBACK_MODEL,
+            "messages": [
+                {"role": "system", "content": "Return only valid JSON."},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": temp,
+            "max_tokens": tokens,
+        }
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+
+        try:
+            start = time.monotonic()
+            response = httpx.post(
+                self._settings.llm.LLM_FALLBACK_API_URL,
+                json=payload,
+                headers=headers,
+                timeout=60.0,
+            )
+            response.raise_for_status()
+            elapsed_ms = round((time.monotonic() - start) * 1000, 1)
+            data = response.json()
+            text = data.get("choices", [{}])[0].get("message", {}).get("content", "{}")
+            logger.info("llm_fallback_api_call_completed", provider=provider, latency_ms=elapsed_ms)
+            return text
+        except Exception as exc:
+            logger.error("llm_fallback_api_failed", error=str(exc))
+            return "{}"
 
     def _parse_json_response(
         self, raw: str, retry_prompt: Optional[str] = None

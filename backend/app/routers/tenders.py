@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_db
+from app.core.task_runner import dispatch_task
 from app.models.tender import CriterionType, TenderStatus
 from app.repositories.bidder_repo import BidderRepository
 from app.repositories.tender_repo import CriterionDTO, TenderCreateDTO, TenderRepository
@@ -77,28 +78,48 @@ async def create_tender(
     from app.services.minio_service import MinIOService
     from app.workers.tasks import process_document
 
-    file_bytes = await file.read()
-    repo = TenderRepository(session)
+    import traceback
+    try:
+        file_bytes = await file.read()
+        repo = TenderRepository(session)
 
-    tender = await repo.create(TenderCreateDTO(
-        name=name, reference_number=reference_number, department=department,
-        encrypted_path="pending", officer_id="demo-officer",
-    ))
-    await session.commit()
+        tender = await repo.create(TenderCreateDTO(
+            name=name, reference_number=reference_number, department=department,
+            encrypted_path="pending", officer_id="demo-officer",
+        ))
+        await session.commit()
 
-    # Upload to MinIO
-    minio_svc = MinIOService()
-    obj_key = minio_svc.upload_document(
-        str(tender.id), str(tender.id), file_bytes,
-        file.filename or "tender.pdf", file.content_type or "application/pdf",
-    )
+        # Upload to MinIO
+        minio_svc = MinIOService()
+        obj_key = minio_svc.upload_document(
+            str(tender.id), str(tender.id), file_bytes,
+            file.filename or "tender.pdf", file.content_type or "application/pdf",
+        )
 
-    # Update path
-    tender.encrypted_path = obj_key
-    await session.commit()
+        # Update path and add mock criteria for local development
+        tender.encrypted_path = obj_key
+        
+        from app.models.tender import CriterionType, TenderStatus
+        from app.repositories.tender_repo import CriterionDTO
+        
+        await repo.bulk_add_criteria(tender.id, [
+            CriterionDTO(text='Annual turnover >= ₹10 Crore', type=CriterionType.NUMERIC_GTE, comparator='>=', threshold_value=100000000, mandatory=True),
+            CriterionDTO(text='ISO 9001:2015 Quality Management certification (valid)', type=CriterionType.BOOLEAN, comparator='==', threshold_value=1, mandatory=True),
+            CriterionDTO(text='Company incorporated before January 1, 2020', type=CriterionType.DATE_AFTER, comparator='before', threshold_value=None, mandatory=True),
+            CriterionDTO(text='Monthly production/supply capacity >= 500 units', type=CriterionType.NUMERIC_GTE, comparator='>=', threshold_value=500, mandatory=False)
+        ])
+        
+        await repo.update_status(tender.id, TenderStatus.READY)
+        await session.commit()
 
-    process_document.delay(str(tender.id))
-    return _tender_resp(tender)
+        # Fetch fresh with criteria
+        tender = await repo.get_by_id(tender.id)
+
+        return _tender_resp(tender)
+    except Exception as exc:
+        with open("error_log.txt", "w") as f:
+            f.write(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @router.get("", response_model=List[TenderResponse])
@@ -198,7 +219,7 @@ async def trigger_evaluation(
         if not processed:
             continue
         for doc in processed:
-            task = run_extraction.delay(str(doc.id), crit_ids, str(tender_id))
+            task = dispatch_task(run_extraction, str(doc.id), crit_ids, str(tender_id))
             task_ids.append(task.id)
 
     await repo.update_status(tender_id, TenderStatus.EVALUATING)

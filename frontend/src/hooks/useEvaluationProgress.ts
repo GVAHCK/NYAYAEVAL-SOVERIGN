@@ -54,10 +54,12 @@ export function useEvaluationProgress(tenderId: string): EvalProgress {
   const { token } = useAuthStore();
 
   const connect = useCallback(() => {
-    if (!tenderId || !token || isComplete) return;
+    if (!tenderId || isComplete) return;
 
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${protocol}//${window.location.host}/ws/tenders/${tenderId}/progress?token=${token}`;
+    const wsUrl = token
+      ? `${protocol}//${window.location.host}/ws/tenders/${tenderId}/progress?token=${token}`
+      : `${protocol}//${window.location.host}/ws/tenders/${tenderId}/progress`;
 
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;

@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import tempfile
 from uuid import UUID
 
 import structlog
 from celery import Task
 
 from app.core.celery_app import celery_app
+from app.core.task_runner import dispatch_task
 
 logger = structlog.get_logger(__name__)
 
@@ -45,7 +48,7 @@ def process_document(self: Task, doc_id: str) -> dict:
                 repo = BidderRepository(s)
                 from sqlalchemy import select
                 from app.models.bidder import BidderDocument
-                r = await s.execute(select(BidderDocument).where(BidderDocument.id == UUID(doc_id)))
+                r = await s.execute(select(BidderDocument).where(BidderDocument.id == str(doc_id)))
                 doc = r.scalar_one_or_none()
                 if not doc:
                     raise ValueError(f"Doc {doc_id} not found")
@@ -53,7 +56,17 @@ def process_document(self: Task, doc_id: str) -> dict:
                 await s.commit()
 
                 ocr = OCRService()
-                result = await ocr.process(doc.file_path, "application/pdf")
+                file_bytes = MinIOService().download_document(doc.file_path)
+                tmp_pdf = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+                try:
+                    tmp_pdf.write(file_bytes)
+                    tmp_pdf.close()
+                    result = await ocr.process(tmp_pdf.name, "application/pdf")
+                finally:
+                    try:
+                        os.unlink(tmp_pdf.name)
+                    except Exception:
+                        pass
                 text = result.text  # OCRResult.text is already joined
                 MinIOService().store_ocr_text(doc_id, text)
                 await repo.update_ocr_quality(UUID(doc_id), result.quality, f"{doc_id}.txt")
@@ -70,7 +83,7 @@ def process_document(self: Task, doc_id: str) -> dict:
 
         r = _run(_do())
         if r.get("tender_id"):
-            run_fraud_scan.delay(doc_id, r["tender_id"])
+            dispatch_task(run_fraud_scan, doc_id, r["tender_id"])
         return r
     except Exception as e:
         logger.error("task_ocr_fail", doc_id=doc_id, error=str(e))
@@ -83,9 +96,30 @@ def run_fraud_scan(self: Task, doc_id: str, tender_id: str) -> dict:
     try:
         async def _do():
             from app.services.fraud import FraudDetectionService
+            from app.services.minio_service import MinIOService
             from app.core.audit import AuditEvent, write_audit
+            from sqlalchemy import select
+            from app.models.bidder import BidderDocument
+
             svc = FraudDetectionService()
-            result = await svc.scan(f"/tmp/{doc_id}", UUID(doc_id), UUID(tender_id))
+            async with _sf()() as s:
+                r = await s.execute(select(BidderDocument).where(BidderDocument.id == str(doc_id)))
+                doc = r.scalar_one_or_none()
+                if not doc:
+                    raise ValueError(f"Doc {doc_id} not found")
+
+            file_bytes = MinIOService().download_document(doc.file_path)
+            tmp_pdf = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+            try:
+                tmp_pdf.write(file_bytes)
+                tmp_pdf.close()
+                result = await svc.scan(tmp_pdf.name, UUID(doc_id), UUID(tender_id))
+            finally:
+                try:
+                    os.unlink(tmp_pdf.name)
+                except Exception:
+                    pass
+
             async with _sf()() as s:
                 await write_audit(s, "document", UUID(doc_id), SYSTEM_ACTOR,
                     AuditEvent.FRAUD_SCAN_COMPLETED,
@@ -154,7 +188,7 @@ def run_extraction(self: Task, doc_id: str, criterion_ids: list, tender_id: str)
                 return {"doc_id": doc_id, "results": res, "all_done": all_done, "tender_id": tender_id}
         r = _run(_do())
         if r.get("all_done"):
-            run_evaluation.delay(r["tender_id"])
+            dispatch_task(run_evaluation, r["tender_id"])
         return r
     except Exception as e:
         logger.error("task_extract_fail", error=str(e))
@@ -225,7 +259,7 @@ def run_evaluation(self: Task, tender_id: str) -> dict:
                 return {"tender_id": tender_id, "decisions": done}
 
         r = _run(_do())
-        trigger_report.delay(r["tender_id"])
+        dispatch_task(trigger_report, r["tender_id"])
         return r
     except Exception as e:
         logger.error("task_eval_fail", error=str(e))

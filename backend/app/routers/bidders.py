@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_db
+from app.core.task_runner import dispatch_task
 from app.models.bidder import DocType, OrgType
 from app.repositories.bidder_repo import BidderCreateDTO, BidderRepository, DocumentCreateDTO
 from app.repositories.tender_repo import TenderRepository
@@ -117,8 +118,8 @@ async def upload_document(
     ))
     await session.commit()
 
-    process_document.delay(str(doc.id))
-    run_fraud_scan.delay(str(doc.id), str(bidder.tender_id))
+    dispatch_task(process_document, str(doc.id))
+    dispatch_task(run_fraud_scan, str(doc.id), str(bidder.tender_id))
 
     return DocumentResponse(
         id=str(doc.id), original_filename=doc.original_filename,

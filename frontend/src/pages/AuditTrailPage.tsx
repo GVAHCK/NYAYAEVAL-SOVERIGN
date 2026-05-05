@@ -70,6 +70,41 @@ const eventColors: Record<string, string> = {
 
 const AuditTrailPage: React.FC = () => {
   const { entityId } = useParams<{ entityId: string }>();
+  const [records, setRecords] = React.useState(DEMO_AUDIT);
+  const [integrityViolations, setIntegrityViolations] = React.useState(0);
+  const [verified, setVerified] = React.useState(true);
+
+  React.useEffect(() => {
+    const fetchAudit = async () => {
+      try {
+        // We assume entityId here is the tender_id when accessed from tender context
+        const res = await fetch(`/api/v1/audit/tender/${entityId}`);
+        if (res.ok) {
+          const liveData = await res.json();
+          if (Array.isArray(liveData) && liveData.length > 0) {
+            // Sort merged records by date descending
+            const merged = [...liveData, ...DEMO_AUDIT].sort(
+              (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            );
+            setRecords(merged);
+          }
+        }
+        
+        // Also verify integrity for the specific entity if it's a UUID
+        if (entityId && entityId.length === 36) {
+          const verifyRes = await fetch(`/api/v1/audit/${entityId}`);
+          if (verifyRes.ok) {
+            const verifyData = await verifyRes.json();
+            setVerified(verifyData.integrity_valid);
+            setIntegrityViolations(verifyData.integrity_violations.length);
+          }
+        }
+      } catch (e) {
+        console.error("Audit fetch failed", e);
+      }
+    };
+    if (entityId && !entityId.startsWith('demo')) fetchAudit();
+  }, [entityId]);
 
   return (
     <div>
@@ -81,18 +116,20 @@ const AuditTrailPage: React.FC = () => {
       <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         <div className="stat-card">
           <div className="stat-label">Total Events</div>
-          <div className="stat-value">{DEMO_AUDIT.length}</div>
+          <div className="stat-value">{records.length}</div>
         </div>
         <div className="stat-card">
           <div className="stat-label">Hash Chain</div>
           <div className="stat-value" style={{ fontSize: 16 }}>
-            <span className="badge badge-success" style={{ fontSize: 13 }}>✓ Verified</span>
+            <span className={`badge ${verified ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: 13 }}>
+              {verified ? '✓ Verified' : '✗ Corrupted'}
+            </span>
           </div>
         </div>
         <div className="stat-card">
           <div className="stat-label">Integrity</div>
-          <div className="stat-value" style={{ fontSize: 16, color: 'var(--color-success)' }}>
-            0 Violations
+          <div className="stat-value" style={{ fontSize: 16, color: integrityViolations > 0 ? 'var(--color-danger)' : 'var(--color-success)' }}>
+            {integrityViolations} Violations
           </div>
         </div>
       </div>
@@ -115,7 +152,7 @@ const AuditTrailPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {DEMO_AUDIT.map((record) => (
+              {records.map((record) => (
                 <tr key={record.id}>
                   <td style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                     {new Date(record.created_at).toLocaleString()}

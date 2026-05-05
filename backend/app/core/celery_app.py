@@ -50,6 +50,8 @@ def create_celery() -> Celery:
         result_expires=3600,
         task_soft_time_limit=600,
         task_time_limit=900,
+        task_always_eager=settings.CELERY_TASK_ALWAYS_EAGER,
+        task_eager_propagates=True,
     )
 
     app.autodiscover_tasks(["app.workers"])

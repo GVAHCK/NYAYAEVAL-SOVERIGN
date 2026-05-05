@@ -46,8 +46,8 @@ services:
 
   api:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./backend/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,6 +62,8 @@ services:
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
       MINIO_ENDPOINT: minio:9000
+    ports:
+      - "8000:8000"
     volumes:
       - ./models:/models:ro
       - ./logs:/app/logs
@@ -76,8 +78,8 @@ services:
 
   celery-worker-llm:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./backend/Dockerfile
     command: celery -A app.core.celery_app worker -Q llm -c 1 --loglevel=info
     depends_on:
       api:
@@ -103,8 +105,8 @@ services:
 
   celery-worker-fraud:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./backend/Dockerfile
     command: celery -A app.core.celery_app worker -Q fraud -c 2 --loglevel=info
     depends_on:
       api:
@@ -123,8 +125,8 @@ services:
 
   celery-worker-reports:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./backend/Dockerfile
     command: celery -A app.core.celery_app worker -Q reports -c 2 --loglevel=info
     depends_on:
       api:
@@ -143,8 +145,8 @@ services:
 
   celery-beat:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./backend/Dockerfile
     command: celery -A app.core.celery_app beat --loglevel=info
     depends_on:
       redis:
@@ -158,8 +160,8 @@ services:
 
   celery-flower:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./backend/Dockerfile
     command: celery -A app.core.celery_app flower --port=5555
     ports:
       - "5555:5555"
@@ -170,27 +172,6 @@ services:
     environment:
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
-    networks:
-      - nyayaeval-net
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    depends_on:
-      - api
-    networks:
-      - nyayaeval-net
-
-  nginx:
-    image: nginx:alpine
-    ports:
-      - "80:80"
-    depends_on:
-      - api
-      - frontend
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     networks:
       - nyayaeval-net
 
