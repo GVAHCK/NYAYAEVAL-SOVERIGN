@@ -1,0 +1,82 @@
+{
+  "tender": {
+    "name": "CRPF Tactical Equipment Procurement 2025-26",
+    "reference_number": "CRPF/PROC/2025-26/TEP-001",
+    "department": "Ministry of Home Affairs - CRPF",
+    "description": "Procurement of tactical body armor, helmets, and communication equipment for CRPF battalions"
+  },
+  "criteria": [
+    {
+      "text": "Annual turnover ≥ ₹10 Crore for last 3 financial years (FY 2022-23, 2023-24, 2024-25)",
+      "type": "NUMERIC_GTE",
+      "comparator": ">=",
+      "threshold_value": 100000000,
+      "threshold_unit": "INR",
+      "mandatory": true,
+      "source_page": 3
+    },
+    {
+      "text": "Minimum 3 years experience in supply of similar tactical/defence equipment to government agencies",
+      "type": "NUMERIC_GTE",
+      "comparator": ">=",
+      "threshold_value": 3,
+      "threshold_unit": "years",
+      "mandatory": true,
+      "source_page": 3
+    },
+    {
+      "text": "Must hold valid ISO 9001:2015 Quality Management System certification",
+      "type": "BOOLEAN",
+      "comparator": "==",
+      "threshold_value": null,
+      "threshold_unit": null,
+      "mandatory": true,
+      "source_page": 4
+    },
+    {
+      "text": "Must have valid GST registration",
+      "type": "BOOLEAN",
+      "comparator": "==",
+      "threshold_value": null,
+      "threshold_unit": null,
+      "mandatory": true,
+      "source_page": 4
+    },
+    {
+      "text": "Self-declaration affidavit: not blacklisted/debarred by any Government body",
+      "type": "TEXT_PRESENCE",
+      "comparator": "presence",
+      "threshold_value": null,
+      "threshold_unit": null,
+      "mandatory": true,
+      "source_page": 5
+    },
+    {
+      "text": "Company incorporation date must be within last 20 years",
+      "type": "DATE_WITHIN",
+      "comparator": "within",
+      "threshold_value": 20,
+      "threshold_unit": "years",
+      "mandatory": true,
+      "source_page": 5
+    },
+    {
+      "text": "EMD / Bid Security = 2% of bid value (maximum ₹5,00,000)",
+      "type": "NUMERIC_LTE",
+      "comparator": "<=",
+      "threshold_value": 500000,
+      "threshold_unit": "INR",
+      "mandatory": true,
+      "source_page": 6
+    },
+    {
+      "text": "Manufacturing/delivery capacity ≥ 500 units per month",
+      "type": "NUMERIC_GTE",
+      "comparator": ">=",
+      "threshold_value": 500,
+      "threshold_unit": "units/month",
+      "mandatory": false,
+      "source_page": 7
+    }
+  ]
+}

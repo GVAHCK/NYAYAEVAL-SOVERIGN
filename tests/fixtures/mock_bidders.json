@@ -1,0 +1,117 @@
+{
+  "bidders": [
+    {
+      "name": "Sharma Defence Pvt Ltd",
+      "registration_number": "U74999DL2010PTC123456",
+      "org_type": "GENERAL",
+      "dpiit_cert_number": null,
+      "documents": [
+        {"filename": "sharma_financials_2024.pdf", "doc_type": "FINANCIAL", "extracted_values": {"turnover": 150000000, "raw": "₹15 Crore"}},
+        {"filename": "sharma_iso_cert.pdf", "doc_type": "CERT", "extracted_values": {"iso_certified": true}},
+        {"filename": "sharma_gst_reg.pdf", "doc_type": "CERT", "extracted_values": {"gst_number": "07AAFCS1234A1Z5"}},
+        {"filename": "sharma_experience.pdf", "doc_type": "EXPERIENCE", "extracted_values": {"years": 8}},
+        {"filename": "sharma_affidavit.pdf", "doc_type": "LEGAL", "extracted_values": {"text": "We hereby declare that our firm is not blacklisted or debarred by any Government body"}},
+        {"filename": "sharma_incorporation.pdf", "doc_type": "LEGAL", "extracted_values": {"date": "2010-03-15"}},
+        {"filename": "sharma_emd_receipt.pdf", "doc_type": "FINANCIAL", "extracted_values": {"emd_amount": 400000}}
+      ],
+      "expected_verdicts": {
+        "turnover": "ELIGIBLE",
+        "experience": "ELIGIBLE",
+        "iso": "ELIGIBLE",
+        "gst": "ELIGIBLE",
+        "blacklist": "ELIGIBLE",
+        "incorporation": "ELIGIBLE",
+        "emd": "ELIGIBLE",
+        "capacity": "ELIGIBLE",
+        "overall": "ELIGIBLE"
+      }
+    },
+    {
+      "name": "Kapoor Equipments LLP",
+      "registration_number": "AAE-1234",
+      "org_type": "GENERAL",
+      "dpiit_cert_number": null,
+      "documents": [
+        {"filename": "kapoor_financials.pdf", "doc_type": "FINANCIAL", "extracted_values": {"turnover": 80000000, "raw": "₹8 Crore"}},
+        {"filename": "kapoor_iso.pdf", "doc_type": "CERT", "extracted_values": {"iso_certified": true}},
+        {"filename": "kapoor_gst.pdf", "doc_type": "CERT", "extracted_values": {"gst_number": "09AAFCK5678B1Z3"}},
+        {"filename": "kapoor_experience.pdf", "doc_type": "EXPERIENCE", "extracted_values": {"years": 5}}
+      ],
+      "expected_verdicts": {
+        "turnover": "NOT_ELIGIBLE",
+        "experience": "ELIGIBLE",
+        "iso": "ELIGIBLE",
+        "gst": "ELIGIBLE",
+        "overall": "NOT_ELIGIBLE"
+      },
+      "notes": "Turnover ₹8Cr < ₹10Cr threshold. Fails criterion 1."
+    },
+    {
+      "name": "Bharat MSE Pvt Ltd",
+      "registration_number": "UDYAM-DL-01-0001234",
+      "org_type": "MSE",
+      "dpiit_cert_number": null,
+      "documents": [
+        {"filename": "bharat_financials.pdf", "doc_type": "FINANCIAL", "extracted_values": {"turnover": 85000000, "raw": "₹8.5 Crore"}},
+        {"filename": "bharat_msme_cert.pdf", "doc_type": "CERT", "extracted_values": {"mse_registered": true}},
+        {"filename": "bharat_iso.pdf", "doc_type": "CERT", "extracted_values": {"iso_certified": true}},
+        {"filename": "bharat_gst.pdf", "doc_type": "CERT", "extracted_values": {"gst_number": "07AAFCB9012C1Z1"}}
+      ],
+      "expected_verdicts": {
+        "turnover": "ELIGIBLE",
+        "emd": "EXEMPT",
+        "overall": "ELIGIBLE"
+      },
+      "notes": "Turnover ₹8.5Cr fails base ₹10Cr but passes after 20% MSE relaxation → effective threshold ₹8Cr. EMD exempt as MSE."
+    },
+    {
+      "name": "SecureTech Startup",
+      "registration_number": "U72200KA2023PTC175890",
+      "org_type": "STARTUP",
+      "dpiit_cert_number": "DIPP12345",
+      "documents": [
+        {"filename": "securetech_dpiit_cert.pdf", "doc_type": "CERT", "extracted_values": {"dpiit_valid": true}},
+        {"filename": "securetech_iso.pdf", "doc_type": "CERT", "extracted_values": {"iso_certified": true}},
+        {"filename": "securetech_gst.pdf", "doc_type": "CERT", "extracted_values": {"gst_number": "29AAFCS3456D1Z7"}},
+        {"filename": "securetech_affidavit.pdf", "doc_type": "LEGAL", "extracted_values": {"text": "The company has not been blacklisted or debarred"}}
+      ],
+      "expected_verdicts": {
+        "turnover": "EXEMPT",
+        "experience": "EXEMPT",
+        "iso": "ELIGIBLE",
+        "gst": "ELIGIBLE",
+        "overall": "ELIGIBLE"
+      },
+      "notes": "Startup with valid DPIIT cert → turnover and experience criteria EXEMPT."
+    },
+    {
+      "name": "Fake Bidder Corp",
+      "registration_number": "U99999XX2020PTC000001",
+      "org_type": "GENERAL",
+      "dpiit_cert_number": null,
+      "documents": [
+        {"filename": "fake_financials.pdf", "doc_type": "FINANCIAL", "extracted_values": {"turnover": 120000000}},
+        {"filename": "fake_iso_cert.pdf", "doc_type": "CERT", "extracted_values": {"iso_certified": true}},
+        {"filename": "fake_gst.pdf", "doc_type": "CERT", "extracted_values": {"gst_number": "07AAFCF7890E1Z9"}}
+      ],
+      "expected_verdicts": {
+        "overall": "NOT_ELIGIBLE"
+      },
+      "fraud_flags": [
+        {
+          "rule_id": "FRD-X01",
+          "name": "duplicate_certificate",
+          "severity": "CRITICAL",
+          "evidence": "ISO certificate hash matches Sharma Defence Pvt Ltd (cosine_sim=0.99)"
+        },
+        {
+          "rule_id": "FRD-T01",
+          "name": "hidden_text",
+          "severity": "CRITICAL",
+          "evidence": "Hidden text detected on page 2 of financial documents (font_size=0.1px)"
+        }
+      ],
+      "notes": "Fraudulent bidder: duplicate ISO cert matching Bidder 1, hidden text in PDF."
+    }
+  ]
+}

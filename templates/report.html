@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>NyayaEval Sovereign — Evaluation Report</title>
+    <style>
+        /* WeasyPrint-compatible CSS */
+        @page {
+            size: A4;
+            margin: 2cm 1.5cm;
+            @top-center {
+                content: "NyayaEval Sovereign — Evaluation Report";
+                font-size: 9pt;
+                color: #666;
+            }
+            @bottom-center {
+                content: "Page " counter(page) " of " counter(pages);
+                font-size: 9pt;
+                color: #666;
+            }
+        }
+
+        body {
+            font-family: 'Noto Sans', 'Arial', sans-serif;
+            font-size: 10pt;
+            line-height: 1.5;
+            color: #1a1a1a;
+        }
+
+        /* Cover Page */
+        .cover-page {
+            text-align: center;
+            padding-top: 5cm;
+            page-break-after: always;
+        }
+        .cover-page .logo {
+            width: 80px;
+            margin-bottom: 1cm;
+        }
+        .cover-page h1 {
+            font-size: 24pt;
+            color: #1e3a5f;
+            margin-bottom: 0.5cm;
+        }
+        .cover-page .subtitle {
+            font-size: 14pt;
+            color: #4a6fa5;
+            margin-bottom: 2cm;
+        }
+        .cover-meta {
+            text-align: left;
+            max-width: 12cm;
+            margin: 0 auto;
+            border: 1px solid #ddd;
+            padding: 1cm;
+            border-radius: 4px;
+        }
+        .cover-meta dt {
+            font-weight: bold;
+            color: #1e3a5f;
+        }
+        .cover-meta dd {
+            margin-bottom: 0.3cm;
+            margin-left: 0;
+        }
+
+        /* Section Headers */
+        h2 {
+            color: #1e3a5f;
+            border-bottom: 2px solid #4a6fa5;
+            padding-bottom: 4pt;
+            margin-top: 1cm;
+        }
+        h3 {
+            color: #4a6fa5;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1cm;
+            font-size: 9pt;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 4pt 6pt;
+            text-align: left;
+        }
+        th {
+            background-color: #1e3a5f;
+            color: white;
+            font-weight: bold;
+        }
+
+        /* Verdict Colors (print-safe) */
+        .verdict-eligible { background-color: #d4edda; }
+        .verdict-not-eligible { background-color: #f8d7da; }
+        .verdict-review { background-color: #fff3cd; }
+        .verdict-exempt { background-color: #e2e3e5; }
+
+        /* Fraud Alerts */
+        .fraud-alert {
+            border: 2px solid #dc3545;
+            border-radius: 4px;
+            padding: 0.5cm;
+            margin-bottom: 0.5cm;
+            background-color: #fff5f5;
+        }
+        .fraud-alert.critical {
+            border-color: #dc3545;
+            background-color: #fee2e2;
+        }
+        .fraud-alert.high {
+            border-color: #fd7e14;
+            background-color: #fff3cd;
+        }
+        .fraud-alert .severity {
+            font-weight: bold;
+            color: #dc3545;
+        }
+
+        /* Human Review Log */
+        .review-log td {
+            vertical-align: top;
+        }
+        .justification-text {
+            font-style: italic;
+            color: #555;
+        }
+
+        /* Certificate */
+        .certificate {
+            border: 2px solid #1e3a5f;
+            border-radius: 8px;
+            padding: 1cm;
+            margin-top: 1cm;
+            background-color: #f8f9fa;
+            text-align: center;
+        }
+        .certificate h3 {
+            margin-top: 0;
+        }
+        .sha-value {
+            font-family: monospace;
+            font-size: 8pt;
+            word-break: break-all;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Cover Page -->
+    <div class="cover-page">
+        <svg class="logo" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="50" cy="50" r="45" fill="#1e3a5f" stroke="#4a6fa5" stroke-width="3"/>
+            <text x="50" y="55" text-anchor="middle" fill="white" font-size="20" font-weight="bold">NE</text>
+            <text x="50" y="72" text-anchor="middle" fill="#4a6fa5" font-size="8">SOVEREIGN</text>
+        </svg>
+        <h1>Evaluation Report</h1>
+        <p class="subtitle">AI-Powered Procurement Intelligence</p>
+
+        <div class="cover-meta">
+            <dl>
+                <dt>Tender Name</dt>
+                <dd>{{ tender.name }}</dd>
+                <dt>Reference Number</dt>
+                <dd>{{ tender.reference_number | default('N/A') }}</dd>
+                <dt>Department</dt>
+                <dd>{{ tender.department | default('N/A') }}</dd>
+                <dt>Generated At</dt>
+                <dd>{{ generated_at }}</dd>
+                <dt>Report SHA-256</dt>
+                <dd class="sha-value">{{ run_sha256 }}</dd>
+            </dl>
+        </div>
+    </div>
+
+    <!-- Eligibility Matrix -->
+    <h2>1. Eligibility Matrix</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Bidder</th>
+                {% for criterion in criteria %}
+                <th title="{{ criterion.text }}">{{ criterion.text[:40] }}{% if criterion.mandatory %}*{% endif %}</th>
+                {% endfor %}
+                <th>Overall</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for bidder in bidders %}
+            <tr>
+                <td><strong>{{ bidder.name }}</strong> ({{ bidder.org_type | default('GENERAL') }})</td>
+                {% for criterion in criteria %}
+                {% set verdict = 'NEEDS_REVIEW' %}
+                {% for dec in decisions %}
+                    {% if dec.bidder_id == bidder.id and dec.criterion_id == criterion.id %}
+                        {% set verdict = dec.verdict %}
+                    {% endif %}
+                {% endfor %}
+                <td class="verdict-{{ verdict | lower | replace('not_eligible', 'not-eligible') | replace('needs_review', 'review') }}">
+                    {{ verdict }}
+                </td>
+                {% endfor %}
+                <td><strong>{{ 'ELIGIBLE' if bidder._overall | default(false) else 'NOT ELIGIBLE' }}</strong></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Detailed Breakdown -->
+    <h2>2. Detailed Evaluation Breakdown</h2>
+    {% for bidder in bidders %}
+    <h3>{{ bidder.name }} ({{ bidder.org_type | default('GENERAL') }})</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Criterion</th>
+                <th>Extracted Value</th>
+                <th>Threshold</th>
+                <th>Rule</th>
+                <th>Policy</th>
+                <th>Verdict</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for dec in decisions if dec.bidder_id == bidder.id %}
+            <tr>
+                <td>{{ dec.criterion_text | default('—') }}</td>
+                <td>{{ dec.extracted_value | default('—') }}</td>
+                <td>{{ dec.effective_threshold | default('—') }}</td>
+                <td>{{ dec.rule_applied | default('—') }}</td>
+                <td>{{ dec.policy_applied | default('None') }}</td>
+                <td class="verdict-{{ dec.verdict | lower | replace('not_eligible', 'not-eligible') | replace('needs_review', 'review') }}">
+                    {{ dec.verdict }}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endfor %}
+
+    <!-- Fraud Alerts -->
+    <h2>3. Fraud & Adversarial Detection Alerts</h2>
+    {% if fraud_flags %}
+        {% for flag in fraud_flags %}
+        <div class="fraud-alert {{ flag.severity | lower }}">
+            <p><span class="severity">{{ flag.severity }}</span> — {{ flag.name }} ({{ flag.rule_id }})</p>
+            <p>{{ flag.evidence | default('No additional evidence') }}</p>
+        </div>
+        {% endfor %}
+    {% else %}
+        <p>No fraud alerts detected.</p>
+    {% endif %}
+
+    <!-- Human Review Log -->
+    <h2>4. Human Review Log</h2>
+    <table class="review-log">
+        <thead>
+            <tr>
+                <th>Timestamp</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Justification</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for record in audit_trail if record.event in ['HUMAN_APPROVED', 'HUMAN_OVERRIDDEN', 'HUMAN_REJECTED'] %}
+            <tr>
+                <td>{{ record.created_at }}</td>
+                <td>{{ record.actor_id }}</td>
+                <td>{{ record.event }}</td>
+                <td class="justification-text">{{ record.justification | default('—') }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- System Certificate -->
+    <div class="certificate">
+        <h3>System Certificate</h3>
+        <p>This report was generated by <strong>NyayaEval Sovereign</strong> — an AI-powered, air-gapped procurement intelligence platform.</p>
+        <p>Report SHA-256: <span class="sha-value">{{ run_sha256 }}</span></p>
+        <p>Admissible as electronic record under <strong>Section 65B of the Indian Evidence Act, 1872</strong>.</p>
+        <p>Generated: {{ generated_at }}</p>
+    </div>
+
+</body>
+</html>
