@@ -4,17 +4,17 @@
 
 import { apiRequest } from "./client";
 
-interface BidderResponse {
+export interface BidderResponse {
   id: string; name: string; org_type: string; registration_number: string | null;
   dpiit_cert_number: string | null; created_at: string; fraud_score: number;
 }
 
-interface DocumentResponse {
+export interface DocumentResponse {
   id: string; original_filename: string; doc_type: string;
   ocr_quality: number | null; status: string; created_at: string;
 }
 
-interface ExtractionResponse {
+export interface ExtractionResponse {
   id: string; criterion_id: string; raw_value: string | null;
   normalized_value: number | null; confidence_l1: number; confidence_l2: number; confidence_l3: number;
 }
@@ -39,4 +39,8 @@ export async function getBidderExtractions(bidderId: string): Promise<Extraction
 
 export async function getTenderBidders(tenderId: string): Promise<BidderResponse[]> {
   return apiRequest<BidderResponse[]>({ url: `/bidders/tenders/${tenderId}/bidders` });
+}
+
+export async function getBidderDocuments(bidderId: string): Promise<DocumentResponse[]> {
+  return apiRequest<DocumentResponse[]>({ url: `/bidders/${bidderId}/documents` });
 }

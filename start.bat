@@ -18,8 +18,7 @@ timeout /t 10 /nobreak >nul
 
 echo.
 echo [3/4] Running database migrations and seeding mock data...
-:: Run seed script using the backend API container. We mount the root directory so scripts/seed.py and tests/fixtures are available.
-docker compose run --rm -v "%cd%\scripts:/app/scripts" -v "%cd%\tests:/app/tests" api python scripts/seed.py
+docker compose run --rm api python /app/scripts/seed.py
 if %ERRORLEVEL% NEQ 0 (
     echo Error running migrations/seed.
     pause

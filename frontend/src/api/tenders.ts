@@ -4,17 +4,17 @@
 
 import { apiRequest } from "./client";
 
-interface TenderResponse {
+export interface TenderResponse {
   id: string; name: string; reference_number: string; department: string;
   status: string; created_at: string; criteria_count: number; bidder_count: number;
 }
 
-interface CriterionResponse {
+export interface CriterionResponse {
   id: string; text: string; type: string; comparator: string | null;
   threshold_value: number | null; threshold_unit: string | null; mandatory: boolean;
 }
 
-interface TenderDetailResponse {
+export interface TenderDetailResponse {
   tender: TenderResponse;
   criteria: CriterionResponse[];
 }

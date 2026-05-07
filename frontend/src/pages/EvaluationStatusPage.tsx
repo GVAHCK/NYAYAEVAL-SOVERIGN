@@ -1,135 +1,107 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import React from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { getTenderStatus } from '../api/tenders';
 
 const EvaluationStatusPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const [progress, setProgress] = useState(0);
-  const [phase, setPhase] = useState<string>('Initializing');
-  const [isComplete, setIsComplete] = useState(false);
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['tender-status', id],
+    queryFn: () => getTenderStatus(id || ''),
+    enabled: Boolean(id),
+    refetchInterval: 3_000,
+  });
 
-  useEffect(() => {
-    // Simulate evaluation progress for demo
-    const phases = [
-      'Initializing AI pipeline...',
-      'Processing bidder documents (OCR)...',
-      'Layer 1: Regex extraction...',
-      'Layer 2: LLM cross-verification...',
-      'Layer 3: Ensemble validation...',
-      'Running fraud detection...',
-      'Computing eligibility verdicts...',
-      'Generating audit trail...',
-      'Finalizing evaluation...',
-      'Evaluation Complete ✓',
-    ];
-
-    let step = 0;
-    const interval = setInterval(() => {
-      if (step >= phases.length) {
-        setIsComplete(true);
-        clearInterval(interval);
-        return;
-      }
-      setPhase(phases[step]);
-      setProgress(Math.min(100, Math.round(((step + 1) / phases.length) * 100)));
-      step++;
-    }, 800);
-
-    return () => clearInterval(interval);
-  }, []);
+  const progress = Number(data?.progress_pct || 0);
+  const status = String(data?.status || 'UPLOADED');
+  const isComplete = status === 'COMPLETE';
+  const total = Number(data?.decisions_total || 0);
+  const done = Number(data?.decisions_done || 0);
+  const docsTotal = Number(data?.documents_total || 0);
+  const docsProcessed = Number(data?.documents_processed || 0);
+  const extractionsDone = Number(data?.extractions_done || 0);
+  const extractionsTotal = Number(data?.extractions_total || 0);
+  const currentStage = String(data?.current_stage || 'Tender intake');
+  const statusMessage = String(data?.status_message || 'Waiting for pipeline status.');
+  const documentStatusCounts = (data?.document_status_counts || {}) as Record<string, number>;
+  const stageProgress = [
+    { label: 'Tender Ready', active: ['READY', 'EVALUATING', 'COMPLETE'].includes(status) },
+    { label: 'Bidder OCR', active: docsTotal > 0, detail: `${docsProcessed}/${docsTotal} processed` },
+    { label: 'LLM Extraction', active: extractionsDone > 0, detail: `${extractionsDone}/${extractionsTotal}` },
+    { label: 'Rules Engine', active: done > 0, detail: `${done}/${total}` },
+    { label: 'Review/Report', active: isComplete },
+  ];
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Evaluation Progress</h1>
-        <p>Real-time AI evaluation pipeline status</p>
+      <div className="page-header page-header-row">
+        <div>
+          <h1>Evaluation Status</h1>
+          <p>{data?.name ? String(data.name) : 'Live backend evaluation status'}</p>
+        </div>
+        <Link to={`/tenders/${id}`} className="btn btn-secondary">Tender Detail</Link>
       </div>
 
-      <div className="card" style={{ maxWidth: 700, margin: '0 auto' }}>
-        <div className="card-body" style={{ padding: 32, textAlign: 'center' }}>
-          {/* Progress Ring */}
-          <div style={{ position: 'relative', width: 160, height: 160, margin: '0 auto 24px' }}>
-            <svg width="160" height="160" viewBox="0 0 160 160">
-              <circle cx="80" cy="80" r="70" fill="none" stroke="var(--border-color)" strokeWidth="8" />
-              <circle
-                cx="80" cy="80" r="70" fill="none"
-                stroke={isComplete ? 'var(--color-success)' : 'var(--accent-primary)'}
-                strokeWidth="8"
-                strokeLinecap="round"
-                strokeDasharray={`${2 * Math.PI * 70}`}
-                strokeDashoffset={`${2 * Math.PI * 70 * (1 - progress / 100)}`}
-                transform="rotate(-90 80 80)"
-                style={{ transition: 'stroke-dashoffset 0.5s ease' }}
-              />
-            </svg>
-            <div style={{
-              position: 'absolute', inset: 0,
-              display: 'flex', flexDirection: 'column',
-              alignItems: 'center', justifyContent: 'center',
-            }}>
-              <span style={{ fontSize: 32, fontWeight: 700, color: isComplete ? 'var(--color-success)' : 'var(--text-primary)' }}>
-                {progress}%
-              </span>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                {isComplete ? 'Done' : 'Processing'}
-              </span>
+      <section className="card status-panel">
+        <div className="card-body">
+          {isLoading ? (
+            <div className="loading-spinner"><div className="spinner" /></div>
+          ) : isError ? (
+            <div className="empty-state">
+              <h3>Status unavailable</h3>
+              <p>The API did not return evaluation status for this tender.</p>
             </div>
-          </div>
-
-          {/* Phase Label */}
-          <div style={{ fontSize: 14, fontWeight: 600, color: isComplete ? 'var(--color-success)' : 'var(--text-primary)', marginBottom: 8 }}>
-            {phase}
-          </div>
-
-          {/* Progress Bar */}
-          <div style={{
-            width: '100%', height: 6, background: 'var(--bg-elevated)',
-            borderRadius: 'var(--radius-full)', overflow: 'hidden', marginBottom: 24,
-          }}>
-            <div style={{
-              width: `${progress}%`, height: '100%',
-              background: isComplete
-                ? 'var(--color-success)'
-                : 'linear-gradient(90deg, var(--accent-primary), var(--accent-secondary))',
-              borderRadius: 'var(--radius-full)',
-              transition: 'width 0.5s ease',
-            }} />
-          </div>
-
-          {/* Pipeline Stages */}
-          <div style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 24 }}>
-            {['OCR Processing', 'L1 Regex', 'L2 LLM', 'L3 Ensemble', 'Fraud Detection'].map((stage, i) => (
-              <div key={stage} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{
-                  width: 20, height: 20, borderRadius: '50%',
-                  background: progress > (i + 1) * 18
-                    ? 'var(--color-success)'
-                    : progress > i * 18
-                    ? 'var(--accent-primary)'
-                    : 'var(--bg-elevated)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 10, color: 'white',
-                }}>
-                  {progress > (i + 1) * 18 ? '✓' : i + 1}
-                </span>
-                <span style={{ fontSize: 13, color: progress > (i + 1) * 18 ? 'var(--color-success)' : 'var(--text-secondary)' }}>
-                  {stage}
-                </span>
+          ) : (
+            <>
+              <div className="progress-summary">
+                <div>
+                  <span className={`badge ${isComplete ? 'badge-success' : 'badge-info'}`}>{status}</span>
+                  <h2>{done} of {total} decisions complete</h2>
+                  <p>{statusMessage}</p>
+                  <strong className="stage-label">{currentStage}</strong>
+                </div>
+                <div className="progress-ring" style={{ ['--progress' as string]: `${progress}` }}>
+                  <span>{Math.round(progress)}%</span>
+                </div>
               </div>
-            ))}
-          </div>
 
-          {isComplete && (
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-              <Link to={`/tenders/${id}/matrix`} className="btn btn-primary" style={{ padding: '10px 24px' }}>
-                📊 View Matrix
-              </Link>
-              <Link to="/review" className="btn btn-secondary" style={{ padding: '10px 24px' }}>
-                ⚖️ Review Queue
-              </Link>
-            </div>
+              <div className="progress-track">
+                <div className="progress-fill" style={{ width: `${Math.min(progress, 100)}%` }} />
+              </div>
+
+              <div className="pipeline-grid">
+                {stageProgress.map((stage, index) => (
+                  <div key={stage.label} className={`pipeline-step ${stage.active ? 'active' : ''}`}>
+                    <span>{index + 1}</span>
+                    <strong>{stage.label}</strong>
+                    {stage.detail && <small>{stage.detail}</small>}
+                  </div>
+                ))}
+              </div>
+
+              <div className="agent-activity status-activity">
+                <div>
+                  <span className="eyebrow">Real pipeline</span>
+                  <h3>Agents are processing uploaded evidence</h3>
+                  <p>No synthetic decisions are created. Verdicts appear only after OCR, extraction, and rule routing write database records.</p>
+                </div>
+                <div className="agent-log">
+                  <span>OCR agent: {docsProcessed}/{docsTotal} bidder documents processed</span>
+                  <span>LLM extraction agent: {extractionsDone}/{extractionsTotal} criterion facts extracted</span>
+                  <span>Rule agent: {done}/{total} decisions created</span>
+                  <span>Document states: {Object.entries(documentStatusCounts).map(([key, value]) => `${key} ${value}`).join(', ') || 'none'}</span>
+                  <strong>{currentStage}</strong>
+                </div>
+              </div>
+
+              <div className="action-row">
+                <Link to={`/tenders/${id}/matrix`} className="btn btn-primary">Open Matrix</Link>
+                <Link to="/review" className="btn btn-secondary">Review Queue</Link>
+              </div>
+            </>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

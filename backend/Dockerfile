@@ -2,8 +2,13 @@ FROM python:3.11-slim as builder
 
 WORKDIR /app
 
-# System deps for OCR + PDF + WeasyPrint
+# System deps for OCR, PDF, and local LLM build support
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    pkg-config \
+    libgomp1 \
+    libopenblas-dev \
     tesseract-ocr \
     tesseract-ocr-eng \
     libgl1 \
@@ -33,8 +38,11 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+ENV LLM_MODEL_PATH=/models/mistral-7b-instruct-v0.2.Q4_K_M.gguf
+
 # Install runtime-only system deps
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
     tesseract-ocr \
     tesseract-ocr-eng \
     libgl1 \
@@ -58,11 +66,12 @@ COPY alembic.ini /app/alembic.ini
 COPY alembic /app/alembic
 COPY templates /app/templates
 
-# Copy application code from backend directory
+# Copy application code and demo scripts
 COPY backend/app ./app
+COPY backend /app/backend
+COPY scripts /app/scripts
 
-# Create non-root user
-RUN useradd -m -u 1000 nyaya && chown -R nyaya:nyaya /app
+RUN mkdir -p /app/logs && useradd -m -u 1000 nyaya && chown -R nyaya:nyaya /app
 USER nyaya
 
 EXPOSE 8000

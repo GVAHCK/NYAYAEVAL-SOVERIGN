@@ -1,12 +1,7 @@
-/**
- * TenderUpload — PDF drag-drop upload with criteria preview.
- */
-
 import React, { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { apiRequest } from "../api/client";
-import type { Criterion, Tender, TenderDetail } from "../types";
+import { createTender, getTender } from "../api/tenders";
 
 interface TenderUploadProps {
   onSuccess?: (tenderId: string) => void;
@@ -22,38 +17,27 @@ export const TenderUpload: React.FC<TenderUploadProps> = ({ onSuccess }) => {
 
   const uploadMutation = useMutation({
     mutationFn: async () => {
-      if (!file) throw new Error("No file selected");
-
+      if (!file) throw new Error("No PDF selected");
       const formData = new FormData();
       formData.append("file", file);
       formData.append("name", name);
       formData.append("reference_number", refNumber);
       formData.append("department", department);
-
-      return apiRequest<Tender>({
-        method: "POST",
-        url: "/tenders",
-        data: formData,
-        headers: { "Content-Type": "multipart/form-data" },
-        onUploadProgress: (e) => {
-          if (e.total) setUploadProgress(Math.round((e.loaded / e.total) * 100));
-        },
-      });
+      return createTender(formData);
     },
-    onSuccess: (data) => {
-      setTenderId(data.id);
-    },
+    onSuccess: (data) => setTenderId(data.id),
   });
 
   const criteriaQuery = useQuery({
-    queryKey: ["tender-criteria", tenderId],
-    queryFn: () => apiRequest<TenderDetail>({ url: `/tenders/${tenderId}` }),
-    enabled: !!tenderId,
+    queryKey: ["tender", tenderId],
+    queryFn: () => getTender(tenderId || ""),
+    enabled: Boolean(tenderId),
   });
 
   const onDrop = useCallback((accepted: File[]) => {
-    if (accepted.length > 0) {
-      setFile(accepted[0]);
+    const nextFile = accepted[0];
+    if (nextFile) {
+      setFile(nextFile);
       setUploadProgress(0);
     }
   }, []);
@@ -65,146 +49,94 @@ export const TenderUpload: React.FC<TenderUploadProps> = ({ onSuccess }) => {
     maxSize: 50 * 1024 * 1024,
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    uploadMutation.mutate();
-  };
-
-  const handleProceed = () => {
-    if (tenderId && onSuccess) onSuccess(tenderId);
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    setUploadProgress(15);
+    uploadMutation.mutate(undefined, {
+      onSettled: () => setUploadProgress(100),
+    });
   };
 
   return (
-    <div className="tender-upload">
-      <h2>Upload Tender Document</h2>
-
+    <div className="upload-shell">
       {!tenderId ? (
         <form onSubmit={handleSubmit} className="upload-form">
-          <div className="form-group">
-            <label htmlFor="tender-name">Tender Name</label>
-            <input
-              id="tender-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              aria-label="Tender name"
-              placeholder="e.g., CRPF Tactical Equipment Procurement"
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="ref-number">Reference Number</label>
-            <input
-              id="ref-number"
-              type="text"
-              value={refNumber}
-              onChange={(e) => setRefNumber(e.target.value)}
-              required
-              aria-label="Reference number"
-              placeholder="e.g., CRPF/PROC/2025-26/001"
-            />
+          <div className="form-row">
+            <div className="form-group">
+              <label htmlFor="tender-name">Tender Name</label>
+              <input id="tender-name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="Procurement title" />
+            </div>
+            <div className="form-group">
+              <label htmlFor="ref-number">Reference Number</label>
+              <input id="ref-number" value={refNumber} onChange={(e) => setRefNumber(e.target.value)} required placeholder="Tender / RFP number" />
+            </div>
           </div>
 
           <div className="form-group">
             <label htmlFor="department">Department</label>
-            <input
-              id="department"
-              type="text"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-              required
-              aria-label="Department name"
-              placeholder="e.g., Ministry of Home Affairs"
-            />
+            <input id="department" value={department} onChange={(e) => setDepartment(e.target.value)} required placeholder="Issuing department" />
           </div>
 
-          <div
-            {...getRootProps()}
-            className={`dropzone ${isDragActive ? "dropzone-active" : ""} ${file ? "dropzone-has-file" : ""}`}
-            role="button"
-            aria-label="Drop PDF file here or click to browse"
-            tabIndex={0}
-          >
-            <input {...getInputProps()} aria-label="File input" />
-            {isDragActive ? (
-              <p>Drop the tender PDF here...</p>
-            ) : file ? (
+          <div {...getRootProps()} className={`dropzone ${isDragActive ? "dropzone-active" : ""} ${file ? "dropzone-has-file" : ""}`} role="button" tabIndex={0}>
+            <input {...getInputProps()} />
+            {file ? (
               <div className="file-info">
-                <span className="file-icon">📄</span>
-                <span>{file.name}</span>
-                <span className="file-size">
-                  ({(file.size / (1024 * 1024)).toFixed(1)} MB)
-                </span>
+                <strong>{file.name}</strong>
+                <span>{(file.size / (1024 * 1024)).toFixed(1)} MB</span>
               </div>
             ) : (
               <div>
-                <p>Drag & drop tender PDF here</p>
-                <p className="dropzone-hint">or click to browse (max 50MB)</p>
+                <strong>Drop tender PDF here</strong>
+                <p>or browse from your computer. Maximum size 50 MB.</p>
               </div>
             )}
           </div>
 
-          {uploadProgress > 0 && uploadProgress < 100 && (
-            <div className="progress-bar" role="progressbar" aria-valuenow={uploadProgress}>
-              <div className="progress-fill" style={{ width: `${uploadProgress}%` }} />
-              <span>{uploadProgress}%</span>
-            </div>
+          {uploadMutation.isPending && (
+            <div className="progress-track"><div className="progress-fill" style={{ width: `${uploadProgress}%` }} /></div>
           )}
 
           {uploadMutation.isError && (
-            <div className="error-banner" role="alert">
-              <p>Upload failed: {(uploadMutation.error as Error).message}</p>
-              <button type="button" onClick={() => uploadMutation.reset()}>
-                Retry
-              </button>
-            </div>
+            <div className="notice notice-error">{(uploadMutation.error as Error).message}</div>
           )}
 
-          <button
-            type="submit"
-            disabled={!file || !name || !refNumber || !department || uploadMutation.isPending}
-            className="btn-primary"
-          >
-            {uploadMutation.isPending ? "Uploading..." : "Upload Tender"}
+          <button type="submit" disabled={!file || !name || !refNumber || !department || uploadMutation.isPending} className="btn btn-primary">
+            {uploadMutation.isPending ? "Uploading and extracting..." : "Upload and Extract Criteria"}
           </button>
         </form>
       ) : (
         <div className="criteria-preview">
-          <h3>Extracted Criteria</h3>
+          <div className="section-title">
+            <h3>Extracted Criteria</h3>
+            <span className="badge badge-info">{criteriaQuery.data?.tender.status || "PROCESSING"}</span>
+          </div>
 
-          {criteriaQuery.isLoading && <p>Extracting criteria from tender...</p>}
-
-          {criteriaQuery.data && (
-            <>
-              <table className="criteria-table" aria-label="Extracted criteria">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Criterion</th>
-                    <th>Type</th>
-                    <th>Threshold</th>
-                    <th>Mandatory</th>
+          {criteriaQuery.isLoading ? (
+            <div className="loading-spinner"><div className="spinner" /></div>
+          ) : criteriaQuery.data?.criteria.length ? (
+            <table className="data-table">
+              <thead><tr><th>#</th><th>Criterion</th><th>Type</th><th>Mandatory</th></tr></thead>
+              <tbody>
+                {criteriaQuery.data.criteria.map((criterion, index) => (
+                  <tr key={criterion.id}>
+                    <td>{index + 1}</td>
+                    <td>{criterion.text}</td>
+                    <td><span className="badge badge-info">{criterion.type}</span></td>
+                    <td>{criterion.mandatory ? "Yes" : "No"}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {criteriaQuery.data.criteria.map((c: Criterion, i: number) => (
-                    <tr key={c.id}>
-                      <td>{i + 1}</td>
-                      <td>{c.text}</td>
-                      <td><span className="badge">{c.type}</span></td>
-                      <td>{c.threshold_value ?? "—"} {c.threshold_unit ?? ""}</td>
-                      <td>{c.mandatory ? "✅" : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <button onClick={handleProceed} className="btn-primary">
-                Confirm & Proceed to Editor
-              </button>
-            </>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="empty-state">
+              <h3>No criteria extracted</h3>
+              <p>The tender was uploaded, but the extractor did not find criteria in the PDF text.</p>
+            </div>
           )}
+
+          <button onClick={() => onSuccess?.(tenderId)} className="btn btn-primary">
+            Continue to Tender Workspace
+          </button>
         </div>
       )}
     </div>

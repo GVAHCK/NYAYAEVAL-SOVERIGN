@@ -58,7 +58,11 @@ class OCRService:
 
     async def _process_pdf(self, pdf_path: str) -> OCRResult:
         """Extract text from PDF — direct extraction first, OCR fallback."""
-        import fitz  # pymupdf
+        try:
+            import fitz  # pymupdf
+        except (ModuleNotFoundError, ImportError):
+            logger.warning("pymupdf_missing_using_basic_pdf_text_extractor")
+            return await self._process_pdf_basic(pdf_path)
 
         doc = fitz.open(pdf_path)
         pages: List[PageResult] = []
@@ -129,6 +133,41 @@ class OCRService:
             tables=len(tables),
         )
         return result
+
+    async def _process_pdf_basic(self, pdf_path: str) -> OCRResult:
+        """Extract text from simple text PDFs when PyMuPDF is unavailable."""
+        import base64
+        import re
+        import zlib
+        from pathlib import Path
+
+        pdf_bytes = Path(pdf_path).read_bytes()
+        extracted_parts: List[str] = []
+
+        for match in re.finditer(rb"stream\s*(.*?)\s*endstream", pdf_bytes, re.S):
+            stream = match.group(1).strip()
+            decoded = stream
+            try:
+                decoded = base64.a85decode(decoded, adobe=True)
+            except Exception:
+                pass
+            try:
+                decoded = zlib.decompress(decoded)
+            except Exception:
+                pass
+
+            for text_match in re.finditer(rb"\((?:\\.|[^\\)])*\)\s*Tj", decoded):
+                raw = text_match.group(0).rsplit(b")", 1)[0][1:]
+                raw = raw.replace(rb"\(", b"(").replace(rb"\)", b")")
+                raw = raw.replace(rb"\\227", b"-")
+                extracted_parts.append(raw.decode("latin-1", errors="ignore"))
+
+        text = "\n".join(part.strip() for part in extracted_parts if part.strip())
+        word_count = len(text.split())
+        quality = self._compute_quality([0.82 if text else 0.0], word_count)
+        pages = [PageResult(page_num=1, text=text, confidence=quality)] if text else []
+        logger.info("ocr_pdf_basic_completed", quality=quality, words=word_count)
+        return OCRResult(text=text, quality=quality, pages=pages, tables=[])
 
     async def _process_image(self, image_path: str) -> OCRResult:
         """OCR a single image file."""

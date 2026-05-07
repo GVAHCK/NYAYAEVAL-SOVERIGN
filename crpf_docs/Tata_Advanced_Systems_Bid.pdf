@@ -1,98 +1,58 @@
 %PDF-1.4
-%“Œ‹ž ReportLab Generated PDF document (opensource)
 1 0 obj
-<<
-/F1 2 0 R /F2 3 0 R
->>
+<< /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<<
-/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
->>
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
 endobj
 3 0 obj
-<<
-/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
->>
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
 endobj
 4 0 obj
-<<
-/Contents 12 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 11 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 /Trans <<
-
->> 
-  /Type /Page
->>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
 endobj
 5 0 obj
-<<
-/Outlines 7 0 R /PageMode /UseNone /Pages 11 0 R /Type /Catalog
->>
-endobj
-6 0 obj
-<<
-/Author () /CreationDate (D:20260505205513+05'00') /Creator (\(unspecified\)) /Keywords () /ModDate (D:20260505205513+05'00') /Producer (xhtml2pdf <https://github.com/xhtml2pdf/xhtml2pdf/>) 
-  /Subject () /Title () /Trapped /False
->>
-endobj
-7 0 obj
-<<
-/Count 3 /First 8 0 R /Last 8 0 R /Type /Outlines
->>
-endobj
-8 0 obj
-<<
-/Count -1 /Dest [ 4 0 R /Fit ] /First 9 0 R /Last 9 0 R /Parent 7 0 R /Title (Bidder Proposal: Tata Advanced Systems)
->>
-endobj
-9 0 obj
-<<
-/Count -1 /Dest [ 4 0 R /Fit ] /First 10 0 R /Last 10 0 R /Parent 8 0 R /Title (Tender Ref: CRPF-HQ-2026-05)
->>
-endobj
-10 0 obj
-<<
-/Dest [ 4 0 R /Fit ] /Parent 9 0 R /Title (Company Details)
->>
-endobj
-11 0 obj
-<<
-/Count 1 /Kids [ 4 0 R ] /Type /Pages
->>
-endobj
-12 0 obj
-<<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 651
->>
+<< /Length 679 >>
 stream
-Gau1+?Z4XP'ZJu$.F'0-KH&Zcm-rS(ka8C?0@HFT@VDX#0IO5:T70P.N'Z$gBp3*YZ(65kkM3+7phnGj?*&Uh(cOehaq-3l!tl`*`$"cfGuHZdiAOVf#@S01E^?F];>9J"0rO7+_]FX[=%qSlF.qhQS+I"ugimJ`TRmG<RAa'?$lQ!>\<<R5n=*ifkhN"+@Ork7fG(1-HAH^?ELT)VHsmZ3G@b@:jZCCf&\kN+V[`1'SN@6(,+28GE2ufk5b<%P&RdLo[,L.8"V'[egDt9WL)lbr`h&T0&,k0lf_mMk17s8+?X1ju,8*D7^TtS`q9drpQp#\>o<<u-b1Xk3Hc[uA>qdEI@DU8t/]+??\.a!;gdU/;^0ZcFUM**[YDW4rHDC'PmS0P,m-9H2;@jSV%Hd8n9?t@a?)iX;P1M%TOQ<JUA%U07qH[0:OX&_"9FhYd:P7?fj0a\*&qp8#]B^'^-/pW'>rSZB.sh`SM2i(c>7:CGXBle.4Q#E4e^il:gHr5G:Bm4>.raj6[O'?7LG6bR*Qid%D.-.aOb$d)KDR=kIo`Qb+8WuXkqZO$[;,<mZa7FcCi$@N:_ib7/sVIZ@mn%,EJS4i^K8W=-fP*,r;C._MVEh3"nJD);irBQBJ*b6C/DMLGWu1;P#Zf~>endstream
+BT
+/F1 10 Tf
+50 742 Td
+14 TL
+(body { font-family: sans-serif; padding: 40px; }) Tj
+T*
+(Bidder Proposal: Tata Advanced Systems) Tj
+T*
+(Tender Ref: CRPF-HQ-2026-05) Tj
+T*
+(Company Details) Tj
+T*
+(Organization Type: GENERAL) Tj
+T*
+(Financials: Average annual turnover over the last 3 years is 120 Crores.) Tj
+T*
+(Certifications: ISO 9001 certification is valid.) Tj
+T*
+(DPIIT: We do not hold a DPIIT certification.) Tj
+T*
+(Experience: Supplied tactical protective equipment to 8 government and PSU clients.) Tj
+T*
+(Delivery: Delivery to all CRPF sector stores can be completed within 75 days.) Tj
+T*
+(Blacklisting: The company has not been blacklisted in the last 5 years.) Tj
+T*
+ET
+endstream
 endobj
 xref
-0 13
+0 6
 0000000000 65535 f 
-0000000061 00000 n 
-0000000102 00000 n 
-0000000209 00000 n 
-0000000321 00000 n 
-0000000526 00000 n 
-0000000611 00000 n 
-0000000863 00000 n 
-0000000934 00000 n 
-0000001073 00000 n 
-0000001203 00000 n 
-0000001285 00000 n 
-0000001345 00000 n 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000185 00000 n 
+0000000311 00000 n 
 trailer
-<<
-/ID 
-[<d0a01c02cb1895ec98b43e782c5c06a0><d0a01c02cb1895ec98b43e782c5c06a0>]
-% ReportLab generated PDF document -- digest (opensource)
-
-/Info 6 0 R
-/Root 5 0 R
-/Size 13
->>
+<< /Size 6 /Root 1 0 R >>
 startxref
-2087
+1041
 %%EOF

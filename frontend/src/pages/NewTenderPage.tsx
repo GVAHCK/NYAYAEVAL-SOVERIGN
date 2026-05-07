@@ -9,7 +9,7 @@ const NewTenderPage: React.FC = () => {
     <div>
       <div className="page-header">
         <h1>New Tender</h1>
-        <p>Upload a procurement tender document for AI-powered eligibility evaluation</p>
+        <p>Upload the real tender PDF. The backend will OCR it and extract live eligibility criteria.</p>
       </div>
       <TenderUpload onSuccess={(tenderId) => navigate(`/tenders/${tenderId}`)} />
     </div>

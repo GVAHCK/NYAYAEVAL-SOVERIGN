@@ -1,139 +1,98 @@
-import React from 'react';
-import { useParams, Link } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { approveDecision, getDecision, overrideDecision, rejectDecision } from '../api/review';
+
+const verdictClasses: Record<string, string> = {
+  ELIGIBLE: 'verdict-eligible',
+  NOT_ELIGIBLE: 'verdict-not-eligible',
+  NEEDS_REVIEW: 'verdict-needs-review',
+  EXEMPT: 'verdict-exempt',
+};
 
 const ReviewDashboardPage: React.FC = () => {
   const { decisionId } = useParams<{ decisionId: string }>();
+  const queryClient = useQueryClient();
+  const [overrideVerdict, setOverrideVerdict] = useState('ELIGIBLE');
+  const [justification, setJustification] = useState('');
 
-  // Demo decision detail
-  const decision = {
-    id: decisionId || 'dec-001',
-    bidder_name: 'Fraudulent Supplies Corp',
-    criterion_text: 'Annual turnover ≥ ₹10 Crore for each of last 3 financial years',
-    verdict: 'NEEDS_REVIEW',
-    rule_applied: 'GFR-163',
-    policy_applied: 'THRESHOLD_CHECK',
-    fraud_score: 0.87,
-    routing: 'HUMAN_REVIEW',
-    extraction: {
-      raw_value: '₹8.5 Crore (FY23), ₹11.2 Crore (FY22), ₹9.1 Crore (FY21)',
-      normalized_value: 85000000,
-      confidence_l1: 0.72,
-      confidence_l2: 0.65,
-      confidence_l3: 0.58,
-    },
-    fraud_flags: [
-      { rule: 'FONT_MISMATCH', severity: 'CRITICAL', evidence: 'Multiple font families detected in financial statement (Calibri + Arial)' },
-      { rule: 'METADATA_ANOMALY', severity: 'HIGH', evidence: 'PDF creation date (2025-04-28) after submission deadline (2025-04-25)' },
-      { rule: 'VALUE_INCONSISTENCY', severity: 'MEDIUM', evidence: 'Turnover on page 3 (₹8.5Cr) differs from summary (₹10.2Cr)' },
-    ],
-  };
+  const decisionQuery = useQuery({
+    queryKey: ['decision', decisionId],
+    queryFn: () => getDecision(decisionId || ''),
+    enabled: Boolean(decisionId),
+  });
 
-  const severityColor: Record<string, string> = {
-    CRITICAL: 'badge-danger',
-    HIGH: 'badge-warning',
-    MEDIUM: 'badge-info',
-    LOW: 'badge-neutral',
-  };
+  const approve = useMutation({
+    mutationFn: () => approveDecision(decisionId || ''),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['decision', decisionId] }),
+  });
+  const reject = useMutation({
+    mutationFn: () => rejectDecision(decisionId || '', justification),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['decision', decisionId] }),
+  });
+  const override = useMutation({
+    mutationFn: () => overrideDecision(decisionId || '', overrideVerdict, justification),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['decision', decisionId] }),
+  });
+
+  const decision = decisionQuery.data;
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Decision Review</h1>
-        <p>Detailed analysis for human reviewer — {decision.bidder_name}</p>
+      <div className="page-header page-header-row">
+        <div>
+          <h1>Decision Review</h1>
+          <p>{decision ? `${decision.bidder_name} | ${decision.criterion_text}` : 'Live decision detail'}</p>
+        </div>
+        <Link to="/review" className="btn btn-secondary">Back to Queue</Link>
       </div>
 
-      <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-        <div className="stat-card">
-          <div className="stat-label">Verdict</div>
-          <div><span className="badge verdict-needs-review" style={{ fontSize: 14, padding: '6px 14px' }}>NEEDS REVIEW</span></div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Fraud Score</div>
-          <div className="stat-value" style={{ color: 'var(--color-danger)' }}>87%</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Rule Applied</div>
-          <div className="stat-value" style={{ fontSize: 16 }}>{decision.rule_applied}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">AI Confidence</div>
-          <div className="stat-value" style={{ fontSize: 16, color: 'var(--color-warning)' }}>
-            L1: {(decision.extraction.confidence_l1 * 100).toFixed(0)}% | L2: {(decision.extraction.confidence_l2 * 100).toFixed(0)}% | L3: {(decision.extraction.confidence_l3 * 100).toFixed(0)}%
+      {decisionQuery.isLoading ? (
+        <div className="loading-spinner"><div className="spinner" /></div>
+      ) : decisionQuery.isError || !decision ? (
+        <div className="empty-state"><h3>Decision unavailable</h3><p>The backend did not return this decision.</p></div>
+      ) : (
+        <>
+          <div className="stats-grid">
+            <div className="stat-card"><div className="stat-label">Verdict</div><span className={`badge ${verdictClasses[decision.verdict] || 'badge-neutral'}`}>{decision.verdict.replace('_', ' ')}</span></div>
+            <div className="stat-card"><div className="stat-label">Fraud Score</div><div className={`stat-value ${decision.fraud_score >= 0.7 ? 'danger' : ''}`}>{Math.round(decision.fraud_score * 100)}%</div></div>
+            <div className="stat-card"><div className="stat-label">Routing</div><div className="stat-value small">{decision.routing}</div></div>
+            <div className="stat-card"><div className="stat-label">Rule</div><div className="stat-value small">{decision.rule_applied || 'Not set'}</div></div>
           </div>
-        </div>
-      </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-        {/* Extraction Detail */}
-        <div className="card">
-          <div className="card-header">
-            <h3>📄 AI Extraction</h3>
-          </div>
-          <div className="card-body">
-            <div className="form-group">
-              <label className="form-label">Criterion</label>
-              <p style={{ fontSize: 13 }}>{decision.criterion_text}</p>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Extracted Value (Raw)</label>
-              <p style={{ fontSize: 13, color: 'var(--color-warning)', fontWeight: 600 }}>
-                {decision.extraction.raw_value}
-              </p>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Normalized Value</label>
-              <p style={{ fontSize: 13 }}>₹{(decision.extraction.normalized_value / 10000000).toFixed(1)} Crore</p>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Policy</label>
-              <code style={{ fontSize: 12, background: 'var(--bg-elevated)', padding: '4px 8px', borderRadius: 4 }}>
-                {decision.policy_applied}
-              </code>
-            </div>
-          </div>
-        </div>
-
-        {/* Fraud Flags */}
-        <div className="card">
-          <div className="card-header">
-            <h3>🚨 Fraud Detection Flags</h3>
-            <span className="badge badge-danger">{decision.fraud_flags.length} Alerts</span>
-          </div>
-          <div className="card-body" style={{ padding: 0 }}>
-            {decision.fraud_flags.map((flag, idx) => (
-              <div key={idx} style={{
-                padding: '14px 20px',
-                borderBottom: '1px solid var(--border-color)',
-                display: 'flex', flexDirection: 'column', gap: 6,
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 600, fontSize: 13 }}>{flag.rule.replace('_', ' ')}</span>
-                  <span className={`badge ${severityColor[flag.severity]}`}>{flag.severity}</span>
-                </div>
-                <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{flag.evidence}</p>
+          <div className="workspace-grid">
+            <section className="card">
+              <div className="card-header"><h3>Decision Evidence</h3></div>
+              <div className="card-body form-stack">
+                <div><label>Bidder</label><p>{decision.bidder_name}</p></div>
+                <div><label>Criterion</label><p>{decision.criterion_text}</p></div>
+                <div><label>Policy Applied</label><p>{decision.policy_applied || 'No policy adjustment'}</p></div>
+                <div><label>Effective Threshold</label><p>{decision.effective_threshold ?? 'Not available'}</p></div>
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
+            </section>
 
-      {/* Action Buttons */}
-      <div className="card" style={{ marginTop: 16 }}>
-        <div className="card-body" style={{ display: 'flex', gap: 12, justifyContent: 'center', padding: '20px 24px' }}>
-          <button className="btn btn-success" style={{ padding: '10px 32px', fontSize: 14 }}>
-            ✓ Approve Decision
-          </button>
-          <button className="btn btn-danger" style={{ padding: '10px 32px', fontSize: 14 }}>
-            ✗ Reject — Mark Not Eligible
-          </button>
-          <button className="btn btn-secondary" style={{ padding: '10px 32px', fontSize: 14 }}>
-            ↻ Override Verdict
-          </button>
-          <Link to="/review" className="btn btn-secondary" style={{ padding: '10px 32px', fontSize: 14 }}>
-            ← Back to Queue
-          </Link>
-        </div>
-      </div>
+            <section className="card">
+              <div className="card-header"><h3>Reviewer Action</h3></div>
+              <div className="card-body form-stack">
+                <textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={4} placeholder="Justification for rejection or override" />
+                <div className="form-row">
+                  <select value={overrideVerdict} onChange={(e) => setOverrideVerdict(e.target.value)}>
+                    <option value="ELIGIBLE">Eligible</option>
+                    <option value="NOT_ELIGIBLE">Not eligible</option>
+                    <option value="NEEDS_REVIEW">Needs review</option>
+                    <option value="EXEMPT">Exempt</option>
+                  </select>
+                  <button className="btn btn-secondary" disabled={justification.length < 5 || override.isPending} onClick={() => override.mutate()}>Override</button>
+                </div>
+                <div className="action-row">
+                  <button className="btn btn-success" disabled={approve.isPending} onClick={() => approve.mutate()}>Approve</button>
+                  <button className="btn btn-secondary" disabled={justification.length < 5 || reject.isPending} onClick={() => reject.mutate()}>Reject</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </>
+      )}
     </div>
   );
 };

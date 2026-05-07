@@ -6,7 +6,7 @@ from typing import List, Optional
 from uuid import UUID
 
 import structlog
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,18 +75,25 @@ async def create_tender(
     department: str = Form(...),
     session: AsyncSession = Depends(get_db),
 ) -> TenderResponse:
+    from app.services.extraction import ExtractionService
     from app.services.minio_service import MinIOService
-    from app.workers.tasks import process_document
+    from app.services.ocr import OCRService
 
+    import os
+    import tempfile
     import traceback
     try:
         file_bytes = await file.read()
+        if len(file_bytes) < 4 or file_bytes[:4] != b"%PDF":
+            raise HTTPException(status_code=400, detail="Only PDF tender documents are accepted")
+
         repo = TenderRepository(session)
 
         tender = await repo.create(TenderCreateDTO(
             name=name, reference_number=reference_number, department=department,
             encrypted_path="pending", officer_id="demo-officer",
         ))
+        await repo.update_status(tender.id, TenderStatus.PROCESSING)
         await session.commit()
 
         # Upload to MinIO
@@ -96,27 +103,48 @@ async def create_tender(
             file.filename or "tender.pdf", file.content_type or "application/pdf",
         )
 
-        # Update path and add mock criteria for local development
         tender.encrypted_path = obj_key
-        
-        from app.models.tender import CriterionType, TenderStatus
-        from app.repositories.tender_repo import CriterionDTO
-        
-        await repo.bulk_add_criteria(tender.id, [
-            CriterionDTO(text='Annual turnover >= ₹10 Crore', type=CriterionType.NUMERIC_GTE, comparator='>=', threshold_value=100000000, mandatory=True),
-            CriterionDTO(text='ISO 9001:2015 Quality Management certification (valid)', type=CriterionType.BOOLEAN, comparator='==', threshold_value=1, mandatory=True),
-            CriterionDTO(text='Company incorporated before January 1, 2020', type=CriterionType.DATE_AFTER, comparator='before', threshold_value=None, mandatory=True),
-            CriterionDTO(text='Monthly production/supply capacity >= 500 units', type=CriterionType.NUMERIC_GTE, comparator='>=', threshold_value=500, mandatory=False)
-        ])
-        
+
+        tmp_pdf = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+        try:
+            tmp_pdf.write(file_bytes)
+            tmp_pdf.close()
+            ocr_result = await OCRService().process(tmp_pdf.name, "application/pdf")
+        finally:
+            try:
+                os.unlink(tmp_pdf.name)
+            except Exception:
+                pass
+
+        minio_svc.store_ocr_text(str(tender.id), ocr_result.text)
+        extracted = await ExtractionService().extract_criteria(ocr_result.text)
+        criteria_dtos = [
+            CriterionDTO(
+                text=c.text.strip(),
+                type=c.type,
+                comparator=c.comparator,
+                threshold_value=c.threshold_value,
+                threshold_unit=c.threshold_unit,
+                mandatory=c.mandatory,
+                source_page=c.source_page,
+                source_bbox=c.source_bbox,
+            )
+            for c in extracted
+            if c.text and c.text.strip()
+        ]
+        if criteria_dtos:
+            await repo.bulk_add_criteria(tender.id, criteria_dtos)
+
         await repo.update_status(tender.id, TenderStatus.READY)
         await session.commit()
 
         # Fetch fresh with criteria
         tender = await repo.get_by_id(tender.id)
 
-        return _tender_resp(tender)
+        return _tender_resp(tender, criteria_count=len(criteria_dtos))
     except Exception as exc:
+        if isinstance(exc, HTTPException):
+            raise exc
         with open("error_log.txt", "w") as f:
             f.write(traceback.format_exc())
         raise HTTPException(status_code=500, detail=str(exc))
@@ -201,26 +229,46 @@ async def trigger_evaluation(
     tender = await repo.get_by_id(tender_id)
     if not tender:
         raise HTTPException(404, "Not found")
-    if tender.status not in {TenderStatus.READY}:
-        raise HTTPException(400, f"Tender status must be READY, got {tender.status.value}")
+    if tender.status not in {TenderStatus.READY, TenderStatus.EVALUATING}:
+        raise HTTPException(400, f"Tender status must be READY or EVALUATING, got {tender.status.value}")
 
     criteria = await repo.get_criteria(tender_id)
     br = BidderRepository(session)
     bidders = await br.list_by_tender(tender_id)
+    existing_decisions = await br.get_decisions(tender_id)
 
     if not bidders:
         raise HTTPException(400, "No bidders")
+    if existing_decisions:
+        return {
+            "message": "Evaluation already has decisions",
+            "tender_id": str(tender_id),
+            "task_ids": [],
+            "ws_url": f"/ws/tenders/{tender_id}/progress",
+        }
 
     crit_ids = [str(c.id) for c in criteria]
     task_ids = []
+    docs_seen = 0
     for bidder in bidders:
         docs = await br.get_documents(bidder.id)
+        docs_seen += len(docs)
         processed = [d for d in docs if d.status.value == "PROCESSED"]
         if not processed:
             continue
         for doc in processed:
             task = dispatch_task(run_extraction, str(doc.id), crit_ids, str(tender_id))
             task_ids.append(task.id)
+
+    if not task_ids:
+        if docs_seen == 0:
+            raise HTTPException(400, "No bidder documents uploaded")
+        await repo.update_status(tender_id, TenderStatus.EVALUATING)
+        await session.commit()
+        raise HTTPException(
+            409,
+            "Bidder documents are still processing. Wait for OCR to reach PROCESSED, then start evaluation again.",
+        )
 
     await repo.update_status(tender_id, TenderStatus.EVALUATING)
     await session.commit()
@@ -244,10 +292,53 @@ async def get_tender_status(
     decisions = await br.get_decisions(tender_id)
     criteria = await repo.get_criteria(tender_id)
     bidders = await br.list_by_tender(tender_id)
+    docs = []
+    extraction_count = 0
+    for bidder in bidders:
+        bidder_docs = await br.get_documents(bidder.id)
+        docs.extend(bidder_docs)
+        for doc in bidder_docs:
+            extraction_count += len(await br.get_extractions_by_doc(doc.id))
+
+    doc_status_counts: dict[str, int] = {}
+    for doc in docs:
+        doc_status_counts[doc.status.value] = doc_status_counts.get(doc.status.value, 0) + 1
+
+    processed_docs = doc_status_counts.get("PROCESSED", 0)
     total = len(criteria) * len(bidders)
+    expected_extractions = len(criteria) * processed_docs
+    current_stage = "Tender intake"
+    status_message = "Upload tender and bidder documents to begin evaluation."
+    if tender.status == TenderStatus.PROCESSING:
+        current_stage = "Tender OCR and criteria extraction"
+        status_message = "Tender document is being read and eligibility criteria are being extracted."
+    elif docs and processed_docs < len(docs):
+        current_stage = "Bidder document OCR"
+        status_message = "Bidder documents are being scanned/OCR processed before extraction can start."
+    elif processed_docs and extraction_count < expected_extractions:
+        current_stage = "LLM value extraction"
+        status_message = "LLM extraction is mapping bidder document facts to each tender criterion."
+    elif extraction_count and len(decisions) < total:
+        current_stage = "Rule engine and confidence routing"
+        status_message = "Rules, confidence routing, and review decisions are being created."
+    elif tender.status == TenderStatus.COMPLETE:
+        current_stage = "Review and report ready"
+        status_message = "Evaluation decisions are complete and reports can be generated."
+    elif tender.status == TenderStatus.READY:
+        current_stage = "Ready for evaluation"
+        status_message = "Documents are ready. Start evaluation to run extraction and decision routing."
+
     return {
         "tender_id": str(tender.id), "status": tender.status.value, "name": tender.name,
         "decisions_done": len(decisions), "decisions_total": total,
+        "criteria_count": len(criteria), "bidder_count": len(bidders),
+        "documents_total": len(docs), "documents_processed": processed_docs,
+        "document_status_counts": doc_status_counts,
+        "extractions_done": extraction_count,
+        "extractions_total": expected_extractions,
+        "current_stage": current_stage,
+        "status_message": status_message,
+        "progress_pct": round((len(decisions) / total) * 100, 1) if total else 0,
         "ws_url": f"/ws/tenders/{tender_id}/progress",
     }
 
@@ -267,9 +358,29 @@ async def get_eligibility_matrix(
     br = BidderRepository(session)
     bidders = await br.list_by_tender(tender_id)
     decisions = await br.get_decisions(tender_id)
+    docs = []
+    extraction_count = 0
+    for bidder in bidders:
+        bidder_docs = await br.get_documents(bidder.id)
+        docs.extend(bidder_docs)
+        for doc in bidder_docs:
+            extraction_count += len(await br.get_extractions_by_doc(doc.id))
+    doc_status_counts: dict[str, int] = {}
+    for doc in docs:
+        doc_status_counts[doc.status.value] = doc_status_counts.get(doc.status.value, 0) + 1
 
     return {
         "tender_id": str(tender_id),
+        "status": tender.status.value,
+        "pipeline": {
+            "documents_total": len(docs),
+            "documents_processed": doc_status_counts.get("PROCESSED", 0),
+            "document_status_counts": doc_status_counts,
+            "extractions_done": extraction_count,
+            "extractions_total": len(criteria) * doc_status_counts.get("PROCESSED", 0),
+            "decisions_done": len(decisions),
+            "decisions_total": len(criteria) * len(bidders),
+        },
         "bidders": [
             {"id": str(b.id), "name": b.name, "org_type": b.org_type.value}
             for b in bidders

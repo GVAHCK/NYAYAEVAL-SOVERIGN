@@ -15,7 +15,7 @@ interface ReviewQueueItem {
 export async function getReviewQueue(tenderId: string, params?: { limit?: number; offset?: number }): Promise<ReviewQueueItem[]> {
   return apiRequest<ReviewQueueItem[]>({
     url: "/review/queue",
-    params: { tender_id: tenderId, limit: params?.limit ?? 50, offset: params?.offset ?? 0 },
+    params: { tender_id: tenderId || undefined, limit: params?.limit ?? 50, offset: params?.offset ?? 0 },
   });
 }
 

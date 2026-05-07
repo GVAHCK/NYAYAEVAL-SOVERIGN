@@ -1,0 +1,139 @@
+# ============================================
+# Python Virtual Environments
+# ============================================
+venv/
+.venv/
+backend/.venv/
+backend/venv/
+env/
+.env
+
+# ============================================
+# Environment Variables (Local Config)
+# ============================================
+.env
+.env.local
+backend/.env
+backend/.env.local
+
+# ============================================
+# Python Cache & Build Artifacts
+# ============================================
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# ============================================
+# Testing & Coverage
+# ============================================
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.cover
+.hypothesis/
+
+# ============================================
+# Code Quality & Linting
+# ============================================
+.mypy_cache/
+.ruff_cache/
+.pylint.d/
+*.lint
+
+# ============================================
+# IDEs & Editors
+# ============================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ============================================
+# Node.js & Frontend
+# ============================================
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.next/
+
+# ============================================
+# Database Files (Local)
+# ============================================
+*.db
+*.sqlite
+*.sqlite3
+nyayaeval_local.db
+postgres_data/
+
+# ============================================
+# Local Storage & Uploads
+# ============================================
+local_storage/
+crpf_docs/
+*.pdf
+!templates/report.html
+
+# ============================================
+# Log Files
+# ============================================
+*.log
+error_log.txt
+*.log.*
+logs/
+
+# ============================================
+# Temporary & Scratch Files
+# ============================================
+tmp/
+temp/
+*.tmp
+scratch_*.py
+*.bak
+.scratch/
+
+# ============================================
+# OS-Specific Files
+# ============================================
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*.lnk
+
+# ============================================
+# IDE-Specific
+# ============================================
+*.sublime-project
+*.sublime-workspace
+.vscode/settings.json
+.vscode/launch.json
+.vscode/extensions.json
+
+# ============================================
+# Docker & Containers
+# ============================================
+.dockerignore
+docker-compose.override.yml
+.docker/
+
+# ============================================
+# Misc
+# ============================================
+.env.example.local
+*.pem
+*.key
+*.crt

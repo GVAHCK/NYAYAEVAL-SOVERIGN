@@ -1,32 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { listTenders, TenderResponse } from '../api/tenders';
 
-// Demo data for when backend is not available
-const DEMO_TENDERS = [
-  {
-    id: 'demo-tender-001',
-    name: 'CRPF Tactical Equipment Procurement 2025-26',
-    reference_number: 'CRPF/HQ/PROC/2025/TEP/001',
-    department: 'Central Reserve Police Force — HQ Procurement Cell',
-    status: 'COMPLETE',
-    created_at: '2025-04-15T10:30:00Z',
-    criteria_count: 8,
-    bidder_count: 5,
-  },
-];
-
-interface TenderSummary {
-  id: string;
-  name: string;
-  reference_number: string;
-  department: string;
-  status: string;
-  created_at: string;
-  criteria_count: number;
-  bidder_count: number;
-}
-
-const statusColors: Record<string, string> = {
+const statusClasses: Record<string, string> = {
   UPLOADED: 'badge-neutral',
   PROCESSING: 'badge-info',
   READY: 'badge-warning',
@@ -34,188 +11,175 @@ const statusColors: Record<string, string> = {
   COMPLETE: 'badge-success',
 };
 
+const pipelineStages = [
+  'Tender intake',
+  'Criteria extraction',
+  'Bidder onboarding',
+  'AI evaluation',
+  'Human review',
+];
+
+const DashboardMetric: React.FC<{ label: string; value: string | number; tone?: string; detail: string }> = ({ label, value, tone = '', detail }) => (
+  <article className={`metric-card ${tone}`}>
+    <span className="metric-label">{label}</span>
+    <strong className="metric-value">{value}</strong>
+    <span className="metric-detail">{detail}</span>
+  </article>
+);
+
+const StatusChip: React.FC<{ status: string }> = ({ status }) => (
+  <span className={`badge ${statusClasses[status] || 'badge-neutral'}`}>{status}</span>
+);
+
+const TenderTable: React.FC<{
+  tenders: TenderResponse[];
+  isLoading: boolean;
+  isError: boolean;
+  onRefresh: () => void;
+}> = ({ tenders, isLoading, isError, onRefresh }) => (
+  <section className="dashboard-panel tender-panel">
+    <div className="panel-header">
+      <div>
+        <span className="eyebrow">Live registry</span>
+        <h2>Tender Evaluation Queue</h2>
+      </div>
+      <button className="btn btn-secondary btn-sm" onClick={onRefresh}>Refresh</button>
+    </div>
+    <div className="card-body flush">
+      {isLoading ? (
+        <div className="loading-spinner"><div className="spinner" /></div>
+      ) : isError ? (
+        <div className="empty-state">
+          <h3>Backend is not reachable</h3>
+          <p>Start the API service and refresh to load live CRPF tender data.</p>
+        </div>
+      ) : tenders.length === 0 ? (
+        <div className="empty-state">
+          <h3>No tenders in evaluation</h3>
+          <p>Upload the CRPF tender PDF to extract criteria and begin the live workflow.</p>
+          <Link to="/tenders/new" className="btn btn-primary">Upload Tender</Link>
+        </div>
+      ) : (
+        <table className="data-table advanced-table">
+          <thead>
+            <tr>
+              <th>Tender</th>
+              <th>Department</th>
+              <th>Reference</th>
+              <th>Status</th>
+              <th>Criteria</th>
+              <th>Bidders</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tenders.map((tender) => (
+              <tr key={tender.id}>
+                <td>
+                  <Link className="table-link tender-name" to={`/tenders/${tender.id}`}>{tender.name}</Link>
+                  <span className="table-subtext">Created {new Date(tender.created_at).toLocaleDateString()}</span>
+                </td>
+                <td>{tender.department}</td>
+                <td><code>{tender.reference_number}</code></td>
+                <td><StatusChip status={tender.status} /></td>
+                <td>{tender.criteria_count}</td>
+                <td>{tender.bidder_count}</td>
+                <td className="table-actions">
+                  <Link to={`/tenders/${tender.id}`} className="btn btn-secondary btn-sm">Open</Link>
+                  <Link to={`/tenders/${tender.id}/matrix`} className="btn btn-secondary btn-sm">Matrix</Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  </section>
+);
+
 const DashboardPage: React.FC = () => {
-  const [tenders, setTenders] = useState<TenderSummary[]>(DEMO_TENDERS);
-  const [loading, setLoading] = useState<boolean>(true);
+  const { data: tenders = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ['tenders'],
+    queryFn: () => listTenders({ limit: 50 }),
+    refetchInterval: 10_000,
+  });
 
-  useEffect(() => {
-    const fetchTenders = async () => {
-      try {
-        const res = await fetch('/api/v1/tenders?limit=50');
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data) && data.length > 0) {
-            setTenders(data);
-          }
-        }
-      } catch {
-        // Backend not available, use demo data
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchTenders();
-  }, []);
-
-  const stats = {
-    totalTenders: tenders.length,
-    completeTenders: tenders.filter((t) => t.status === 'COMPLETE').length,
-    totalBidders: tenders.reduce((sum, t) => sum + t.bidder_count, 0),
-    totalCriteria: tenders.reduce((sum, t) => sum + t.criteria_count, 0),
-  };
+  const readyTenders = tenders.filter((tender) => tender.status === 'READY').length;
+  const evaluatingTenders = tenders.filter((tender) => tender.status === 'EVALUATING').length;
+  const completeTenders = tenders.filter((tender) => tender.status === 'COMPLETE').length;
+  const totalBidders = tenders.reduce((sum, tender) => sum + tender.bidder_count, 0);
+  const totalCriteria = tenders.reduce((sum, tender) => sum + tender.criteria_count, 0);
+  const completionRate = tenders.length ? Math.round((completeTenders / tenders.length) * 100) : 0;
+  const latestTender = tenders[0];
 
   return (
-    <div>
-      <div className="page-header">
-        <h1>Dashboard</h1>
-        <p>AI-powered procurement evaluation command center</p>
-      </div>
-
-      {/* Stats */}
-      <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-label">Active Tenders</div>
-          <div className="stat-value">{stats.totalTenders}</div>
-          <div className="stat-change positive">▲ Real-time</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Evaluations Complete</div>
-          <div className="stat-value">{stats.completeTenders}</div>
-          <div className="stat-change positive">✓ All verified</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Bidders Evaluated</div>
-          <div className="stat-value">{stats.totalBidders}</div>
-          <div className="stat-change positive">5 org types</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Criteria Checked</div>
-          <div className="stat-value">{stats.totalCriteria}</div>
-          <div className="stat-change positive">GFR compliant</div>
-        </div>
-      </div>
-
-      {/* Tenders List */}
-      <div className="card">
-        <div className="card-header">
-          <h3>Recent Tenders</h3>
-          <Link to="/tenders/new" className="btn btn-primary btn-sm">
-            + New Tender
-          </Link>
-        </div>
-        <div className="card-body" style={{ padding: 0 }}>
-          {loading ? (
-            <div className="loading-spinner">
-              <div className="spinner" />
-            </div>
-          ) : tenders.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state-icon">📋</div>
-              <h3>No Tenders Yet</h3>
-              <p>Upload your first procurement tender to get started with AI-powered evaluation.</p>
-            </div>
-          ) : (
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Tender</th>
-                  <th>Department</th>
-                  <th>Ref Number</th>
-                  <th>Status</th>
-                  <th>Criteria</th>
-                  <th>Bidders</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tenders.map((t) => (
-                  <tr key={t.id}>
-                    <td>
-                      <Link
-                        to={`/tenders/${t.id}`}
-                        style={{ color: 'var(--accent-primary-light)', textDecoration: 'none', fontWeight: 600 }}
-                      >
-                        {t.name}
-                      </Link>
-                    </td>
-                    <td style={{ color: 'var(--text-secondary)', fontSize: 12 }}>{t.department}</td>
-                    <td>
-                      <code style={{ fontSize: 11, color: 'var(--text-muted)', background: 'var(--bg-elevated)', padding: '2px 6px', borderRadius: 4 }}>
-                        {t.reference_number}
-                      </code>
-                    </td>
-                    <td>
-                      <span className={`badge ${statusColors[t.status] || 'badge-neutral'}`}>
-                        {t.status}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: 'center' }}>{t.criteria_count}</td>
-                    <td style={{ textAlign: 'center' }}>{t.bidder_count}</td>
-                    <td>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <Link to={`/tenders/${t.id}/matrix`} className="btn btn-secondary btn-sm">
-                          Matrix
-                        </Link>
-                        <Link to={`/review`} className="btn btn-secondary btn-sm">
-                          Review
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 24 }}>
-        <div className="card">
-          <div className="card-header">
-            <h3>⚡ Quick Actions</h3>
+    <div className="dashboard-page">
+      <section className="dashboard-hero">
+        <div className="hero-copy">
+          <span className="eyebrow">CRPF tender evaluation</span>
+          <h1>Operational command dashboard for sovereign procurement decisions.</h1>
+          <p>
+            Track live tender intake, extracted eligibility criteria, bidder submissions, automated verdicts,
+            fraud routing, and human review from one structured workspace.
+          </p>
+          <div className="hero-actions">
+            <Link to="/tenders/new" className="btn btn-primary">New Tender</Link>
+            <Link to="/review" className="btn btn-secondary">Review Queue</Link>
           </div>
-          <div className="card-body">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <Link to="/tenders/new" className="btn btn-primary" style={{ justifyContent: 'center' }}>
-                📄 Upload New Tender
-              </Link>
-              <Link to="/review" className="btn btn-secondary" style={{ justifyContent: 'center' }}>
-                ⚖️ Review Queue
-              </Link>
-              <Link to="/audit/all" className="btn btn-secondary" style={{ justifyContent: 'center' }}>
-                🔍 Audit Trail
-              </Link>
+        </div>
+        <div className="hero-signal-panel">
+          <span>Readiness</span>
+          <strong>{completionRate}%</strong>
+          <div className="hero-meter"><span style={{ width: `${completionRate}%` }} /></div>
+          <p>{latestTender ? latestTender.name : 'No active tender loaded yet'}</p>
+        </div>
+      </section>
+
+      <section className="metric-grid">
+        <DashboardMetric label="Tenders" value={tenders.length} detail={`${readyTenders} ready for evaluation`} />
+        <DashboardMetric label="Evaluating" value={evaluatingTenders} tone="metric-accent" detail="Active AI pipeline runs" />
+        <DashboardMetric label="Bidders" value={totalBidders} detail="Registered across live tenders" />
+        <DashboardMetric label="Criteria" value={totalCriteria} tone="metric-warning" detail="Extracted from tender PDFs" />
+      </section>
+
+      <section className="dashboard-grid">
+        <div className="dashboard-panel">
+          <div className="panel-header">
+            <div>
+              <span className="eyebrow">Workflow</span>
+              <h2>Evaluation Pipeline</h2>
             </div>
+            <span className="badge badge-info">Live</span>
+          </div>
+          <div className="pipeline-list">
+            {pipelineStages.map((stage, index) => (
+              <div key={stage} className="pipeline-item">
+                <span>{index + 1}</span>
+                <div>
+                  <strong>{stage}</strong>
+                  <p>{index < 2 ? 'Document intelligence layer' : index < 4 ? 'Decision automation layer' : 'Governance layer'}</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="card">
-          <div className="card-header">
-            <h3>🛡️ System Overview</h3>
-          </div>
-          <div className="card-body">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>AI Engine</span>
-                <span className="badge badge-success">Active</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Fraud Detection</span>
-                <span className="badge badge-success">Active</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Audit Chain</span>
-                <span className="badge badge-success">Verified</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Air-Gap Status</span>
-                <span className="badge badge-info">Sovereign</span>
-              </div>
+        <div className="dashboard-panel risk-panel">
+          <div className="panel-header">
+            <div>
+              <span className="eyebrow">Risk focus</span>
+              <h2>Review Attention</h2>
             </div>
           </div>
+          <div className="risk-stack">
+            <div><span>Evaluation completion</span><strong>{completionRate}%</strong></div>
+            <div><span>Pending tender readiness</span><strong>{readyTenders}</strong></div>
+            <div><span>AI runs active</span><strong>{evaluatingTenders}</strong></div>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <TenderTable tenders={tenders} isLoading={isLoading} isError={isError} onRefresh={() => refetch()} />
     </div>
   );
 };

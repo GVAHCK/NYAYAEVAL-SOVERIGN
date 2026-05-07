@@ -36,11 +36,6 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-nyayaeval-secret-change-me}
     volumes:
       - minio_data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
     networks:
       - nyayaeval-net
 
@@ -62,6 +57,7 @@ services:
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
       MINIO_ENDPOINT: minio:9000
+      LLM_MODEL_PATH: ${LLM_MODEL_PATH:-/models/mistral-7b-instruct-v0.2.Q4_K_M.gguf}
     ports:
       - "8000:8000"
     volumes:
@@ -93,6 +89,7 @@ services:
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
       MINIO_ENDPOINT: minio:9000
+      LLM_MODEL_PATH: /models/mistral-7b-instruct-v0.2.Q4_K_M.gguf
     volumes:
       - ./models:/models:ro
     deploy:
@@ -120,6 +117,7 @@ services:
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
       MINIO_ENDPOINT: minio:9000
+      LLM_MODEL_PATH: /models/mistral-7b-instruct-v0.2.Q4_K_M.gguf
     networks:
       - nyayaeval-net
 
@@ -140,6 +138,7 @@ services:
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
       MINIO_ENDPOINT: minio:9000
+      LLM_MODEL_PATH: /models/mistral-7b-instruct-v0.2.Q4_K_M.gguf
     networks:
       - nyayaeval-net
 

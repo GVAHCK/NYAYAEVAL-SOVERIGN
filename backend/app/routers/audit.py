@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import get_audit_trail, verify_audit_chain
 from app.core.deps import get_db
+from app.models.decision import AuditLog
 
 logger = structlog.get_logger(__name__)
 router = APIRouter(prefix="/audit", tags=["Audit"])
@@ -39,6 +40,37 @@ class AuditTrailResponse(BaseModel):
     integrity_violations: List[str]
 
 
+def _audit_record_response(record: AuditLog) -> AuditRecordResponse:
+    return AuditRecordResponse(
+        id=str(record.id),
+        entity_type=record.entity_type,
+        entity_id=str(record.entity_id),
+        actor_id=str(record.actor_id),
+        event=record.event,
+        prev_state=record.prev_state,
+        new_state=record.new_state,
+        justification=record.justification,
+        sha256=record.sha256,
+        created_at=record.created_at.isoformat(),
+    )
+
+
+@router.get("/all", response_model=List[AuditRecordResponse])
+async def get_all_audit_records(
+    limit: int = 100,
+    session: AsyncSession = Depends(get_db),
+) -> List[AuditRecordResponse]:
+    """Recent audit records across all demo entities."""
+    from sqlalchemy import select
+
+    result = await session.execute(
+        select(AuditLog)
+        .order_by(AuditLog.created_at.desc())
+        .limit(limit)
+    )
+    return [_audit_record_response(record) for record in result.scalars().all()]
+
+
 @router.get("/{entity_id}", response_model=AuditTrailResponse)
 async def get_entity_audit(
     entity_id: UUID,
@@ -58,18 +90,7 @@ async def get_entity_audit(
     return AuditTrailResponse(
         entity_id=str(entity_id),
         records=[
-            AuditRecordResponse(
-                id=str(r.id),
-                entity_type=r.entity_type,
-                entity_id=str(r.entity_id),
-                actor_id=str(r.actor_id),
-                event=r.event.value,
-                prev_state=r.prev_state,
-                new_state=r.new_state,
-                justification=r.justification,
-                sha256=r.sha256,
-                created_at=r.created_at.isoformat(),
-            )
+            _audit_record_response(r)
             for r in records
         ],
         integrity_valid=is_valid,

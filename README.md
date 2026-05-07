@@ -102,7 +102,7 @@ cd nyayaeval-sovereign
 ```bash
 cp .env.example .env
 ```
-*Ensure you set your `AES_ENCRYPTION_KEY` to exactly 32 characters and place your LLM model in the `/models` directory.*
+*Ensure you set your `AES_ENCRYPTION_KEY` to exactly 32 characters. If you want to use API fallback instead of a local GGUF model, leave `LLM_MODEL_PATH` blank and set `LLM_FALLBACK_API_KEY` in `.env`.*
 
 ### 🟢 Step 3: Start infrastructure
 Start the supporting databases and storage containers:
@@ -110,80 +110,23 @@ Start the supporting databases and storage containers:
 docker compose up -d postgres redis minio clamav
 ```
 
-### 🟡 Local Windows Setup (No Docker)
-If you prefer not to use Docker, you can run all services directly on Windows natively.
-
-#### 1) Initial Python Backend Setup
-First, install the required dependencies and run the local setup batch script. Open a PowerShell terminal and run:
-
-```powershell
-cd nyayaeval-sovereign\backend
-
-# Install the lightweight local dependencies
-pip install -r requirements-local.txt
-
-# Run the local setup script to fix any dependency conflicts (e.g., python-jose vs jose)
-.\setup_local.bat
+### 🟢 Step 4: Start backend and workers
+Build and launch the backend API plus task queue workers:
+```bash
+docker compose up -d --build api celery-worker-llm celery-worker-fraud celery-worker-reports celery-beat celery-flower
 ```
 
-#### 2) Start Redis Natively (Terminal 1)
-Redis powers the Celery task queue for background processing. Since Redis isn't natively supported on Windows out of the box, use the popular community port:
-
-1. Download `Redis-x64-5.0.14.1.zip` from: [tporadowski/redis releases](https://github.com/tporadowski/redis/releases)
-2. Extract the folder (e.g., to `D:\Downloads\Redis-x64-5.0.14.1`)
-3. Open a PowerShell terminal, navigate to the folder, and start it:
-   ```powershell
-   cd D:\Downloads\Redis-x64-5.0.14.1
-   .\redis-server.exe
-   ```
-   *(Keep this terminal open)*
-
-#### 3) Start MinIO Natively (Terminal 2)
-MinIO stores the uploaded tender documents.
-
-1. Open a new PowerShell terminal and create a folder for it:
-   ```powershell
-   mkdir D:\minio
-   cd D:\minio
-   ```
-2. Download the MinIO Windows executable:
-   ```powershell
-   Invoke-WebRequest -Uri "https://dl.min.io/server/minio/release/windows-amd64/minio.exe" -OutFile "minio.exe"
-   ```
-3. Set your credentials and start the server:
-   ```powershell
-   $env:MINIO_ROOT_USER="nyayaeval-access"
-   $env:MINIO_ROOT_PASSWORD="nyayaeval-secret-change-me"
-   .\minio.exe server D:\minio\data --console-address ":9001"
-   ```
-   *(Keep this terminal open)*
-
-#### 4) Start the Backend API (Terminal 3)
-With Redis and MinIO running, open a third terminal to start the FastAPI backend. It will automatically detect Redis and MinIO on `localhost`.
-
-```powershell
-cd nyayaeval-sovereign\backend
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
-   *(Keep this terminal open)*
-
-> **Note:** The backend automatically uses SQLite (`nyayaeval_local.db`) when run locally via the provided `backend/.env` file.
-
-#### 5) Start the Frontend UI (Terminal 4)
-Finally, start the React frontend:
-
-```powershell
-cd nyayaeval-sovereign\frontend
-npm install
-npm run dev
+### 🟢 Step 5: Seed the demo data
+Run the seed script inside the backend container:
+```bash
+docker compose exec api python /app/scripts/seed.py
 ```
 
-You can now access the application at `http://localhost:5173`!
-
-### 🔑 Mistral API fallback setup
-When using API fallback for LLM extraction:
+### 🔑 LLM API fallback setup
+When using API fallback for LLM extraction instead of a local GGUF model, leave `LLM_MODEL_PATH` blank in `.env` and configure:
 
 ```env
+LLM_MODEL_PATH=
 LLM_FALLBACK_PROVIDER=mistral
 LLM_FALLBACK_API_URL=https://api.mistral.ai/v1/chat/completions
 LLM_FALLBACK_MODEL=mistral-small-latest
@@ -218,7 +161,7 @@ npm run dev
 * **Backend API Docs (Swagger):** [http://localhost:8000/docs](http://localhost:8000/docs)
 
 > [!TIP]
-> **Quick Start:** You can also simply run the `run_demo.bat` file in the root directory to execute all the above steps automatically for the prototype showcase!
+> **Quick Start:** You can also simply run the `run_demo.bat` file in the root directory to execute the Docker startup and demo seed flow automatically.
 
 ---
 

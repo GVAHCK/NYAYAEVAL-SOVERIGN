@@ -58,16 +58,16 @@ class LLMSettings(BaseSettings):
     """Local LLM inference settings."""
 
     LLM_MODEL_PATH: str = Field(
-        default="/app/models/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
+        default="/models/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
     )
     LLM_N_CTX: int = Field(default=4096)
     LLM_N_THREADS: int = Field(default=4)
     LLM_N_GPU_LAYERS: int = Field(default=0)
     LLM_MAX_TOKENS: int = Field(default=2048)
     LLM_TEMPERATURE: float = Field(default=0.1)
-    LLM_FALLBACK_PROVIDER: str = Field(default="openai")
-    LLM_FALLBACK_API_URL: str = Field(default="https://api.openai.com/v1/chat/completions")
-    LLM_FALLBACK_MODEL: str = Field(default="gpt-4o-mini")
+    LLM_FALLBACK_PROVIDER: str = Field(default="mistral")
+    LLM_FALLBACK_API_URL: str = Field(default="https://api.mistral.ai/v1/chat/completions")
+    LLM_FALLBACK_MODEL: str = Field(default="mistral-small-latest")
     LLM_FALLBACK_API_KEY: str = Field(default="")
 
     model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore", "env_file_encoding": "utf-8"}

@@ -252,6 +252,15 @@
             padding: 2px 5px;
             border: 1px solid #ccc;
         }
+
+        .summary-list {
+            margin: 0 0 20px 18px;
+            padding: 0;
+        }
+
+        .summary-list li {
+            margin-bottom: 5px;
+        }
     </style>
 </head>
 
@@ -289,6 +298,15 @@
         Competent Authority.
     </p>
 
+    <div class="section-title">0. EXECUTIVE SUMMARY</div>
+    <ul class="summary-list">
+        <li><strong>Tender status:</strong> {{ tender.status | default('N/A') }}</li>
+        <li><strong>Total bidders evaluated:</strong> {{ bidders | length }}</li>
+        <li><strong>Eligibility criteria checked:</strong> {{ criteria | length }}</li>
+        <li><strong>Decision records generated:</strong> {{ decisions | length }}</li>
+        <li><strong>Manual review / risk flags:</strong> {{ fraud_flags | length }}</li>
+    </ul>
+
     <!-- SECTION 1 -->
     <div class="section-title">1. TECHNICAL ELIGIBILITY MATRIX</div>
     <table class="data-table">
@@ -311,17 +329,17 @@
                     <small>(Type: {{ bidder.org_type | default('General') }})</small>
                 </td>
                 {% for criterion in criteria %}
-                {% set verdict = 'NEEDS_REVIEW' %}
+                {% set verdict_ns = namespace(value='NEEDS_REVIEW') %}
                 {% for dec in decisions %}
                 {% if dec.bidder_id == bidder.id and dec.criterion_id == criterion.id %}
-                {% set verdict = dec.verdict %}
+                {% set verdict_ns.value = dec.verdict %}
                 {% endif %}
                 {% endfor %}
-                <td class="text-center verdict-{{ verdict | lower | replace('_', '-') }}">{{ verdict | replace('_', ' ')
+                <td class="text-center verdict-{{ verdict_ns.value | lower | replace('_', '-') }}">{{ verdict_ns.value | replace('_', ' ')
                     }}</td>
                 {% endfor %}
                 <td class="text-center bold">
-                    {{ 'RESPONSIVE' if bidder._overall | default(false) else 'NON-RESPONSIVE' }}
+                    {{ bidder.overall_status | default('NEEDS REVIEW') }}
                 </td>
             </tr>
             {% endfor %}
@@ -345,12 +363,20 @@
         <tbody>
             {% for dec in decisions if dec.bidder_id == bidder.id %}
             <tr>
-                <td class="text-justify">{{ dec.criterion_text | default('—') }}</td>
-                <td class="text-center">{{ dec.extracted_value | default('—') }}</td>
+                <td class="text-justify">{{ dec.criterion_text | default('-') }}</td>
+                <td class="text-center">
+                    {{ dec.extracted_value | default('Not extracted', true) }}<br>
+                    <small>Normalized: {{ dec.normalized_value | default('N/A', true) }} | Confidence L3: {{
+                        dec.confidence_l3 | default('N/A', true) }}</small>
+                </td>
                 <td class="text-center">{{ dec.policy_applied | default('GFR Default') }}<br><small>(Rule: {{
-                        dec.rule_applied | default('—') }})</small></td>
+                        dec.rule_applied | default('-') }})</small></td>
                 <td class="text-center verdict-{{ dec.verdict | lower | replace('_', '-') }}">{{ dec.verdict |
-                    replace('_', ' ') }}</td>
+                    replace('_', ' ') }}<br><small>Routing: {{ dec.routing | default('N/A') }}</small></td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4" class="text-center">No decision records are available for this bidder.</td>
             </tr>
             {% endfor %}
         </tbody>
@@ -366,6 +392,8 @@
     <div class="fraud-alert">
         <span class="severity">ALERT LEVEL: {{ flag.severity | upper }}</span> | <strong>Type: {{ flag.name
             }}</strong><br>
+        Bidder: {{ flag.bidder_name | default('N/A') }}<br>
+        Criterion: {{ flag.criterion_text | default('N/A') }}<br>
         Reference Rule ID: {{ flag.rule_id }}<br>
         <em>Findings: {{ flag.evidence | default('Manual verification required by competent authority.') }}</em>
     </div>

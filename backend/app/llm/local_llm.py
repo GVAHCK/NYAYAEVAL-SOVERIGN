@@ -30,26 +30,32 @@ class LLMClient:
     def __init__(self) -> None:
         settings = get_settings()
         self._settings = settings
-        try:
-            from llama_cpp import Llama
-            self._model = Llama(
-                model_path=settings.llm.LLM_MODEL_PATH,
-                n_ctx=settings.llm.LLM_N_CTX,
-                n_threads=settings.llm.LLM_N_THREADS,
-                n_gpu_layers=settings.llm.LLM_N_GPU_LAYERS,
-                verbose=False,
-            )
-            logger.info(
-                "llm_loaded",
-                model_path=settings.llm.LLM_MODEL_PATH,
-                n_ctx=settings.llm.LLM_N_CTX,
-            )
-        except Exception as exc:
-            if settings.llm.LLM_FALLBACK_API_KEY:
-                logger.info("llm_local_unavailable_using_api_fallback", error=str(exc))
-            else:
-                logger.error("llm_load_failed", error=str(exc))
-            self._model = None
+        self._model = None
+
+        model_path = settings.llm.LLM_MODEL_PATH.strip()
+        if model_path:
+            try:
+                from llama_cpp import Llama
+                self._model = Llama(
+                    model_path=model_path,
+                    n_ctx=settings.llm.LLM_N_CTX,
+                    n_threads=settings.llm.LLM_N_THREADS,
+                    n_gpu_layers=settings.llm.LLM_N_GPU_LAYERS,
+                    verbose=False,
+                )
+                logger.info(
+                    "llm_loaded",
+                    model_path=model_path,
+                    n_ctx=settings.llm.LLM_N_CTX,
+                )
+            except Exception as exc:
+                if settings.llm.LLM_FALLBACK_API_KEY:
+                    logger.info("llm_local_unavailable_using_api_fallback", error=str(exc))
+                else:
+                    logger.error("llm_load_failed", error=str(exc))
+                self._model = None
+        else:
+            logger.info("llm_model_path_blank_using_fallback_api")
 
         self._max_tokens = settings.llm.LLM_MAX_TOKENS
         self._temperature = settings.llm.LLM_TEMPERATURE
